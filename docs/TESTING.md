@@ -428,3 +428,22 @@ button. Select the other parent, confirm, and verify history/statistics credit t
 parent while retaining the signed-in author. Repeat for a one-off occurrence and
 an early/late confirmation. To change credit on an already-confirmed occurrence,
 correct its confirmation first, then select the parent and confirm again.
+
+## Shared packing lists
+
+Open **Packlisten** from the top-left menu. Create a **Zu Oma** template with
+three items and wait for it to appear on both phones. Start two outings with
+different names from the template. Check different items on each phone in the
+same outing and verify both checks appear on both phones. The other outing
+should still be unchecked.
+
+Take one phone offline, start a new outing from the cached template, and pack
+an item. Restart the app while offline and verify the outing and checkmark are
+still there. Edit the template on the other phone. Reconnect the first phone
+and confirm the offline outing appears on both phones with its original items
+and checkmark. Start another outing and confirm it uses the edited template.
+
+Archive an outing and check that both phones show it only in **Archiv** with
+the saved progress. Delete the template and verify the active and archived
+outings remain accessible. Check the menu, dialogs, and progress in German
+and English.

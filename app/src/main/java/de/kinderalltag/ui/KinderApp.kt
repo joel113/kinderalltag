@@ -57,6 +57,7 @@ private enum class AppPage(private val titleKey: TextKey) {
     APPOINTMENTS(TextKey.APPOINTMENTS),
     SHOPPING(TextKey.SHOPPING_LIST),
     GIFTS(TextKey.GIFT_IDEAS),
+    PACKING(TextKey.PACKING_LISTS),
     HISTORY(TextKey.HISTORY),
     STATISTICS(TextKey.STATISTICS),
     TRASH(TextKey.TRASH),
@@ -314,7 +315,21 @@ fun KinderApp(
     var taskPage by rememberSaveable { mutableLongStateOf(0L) }
     var agendaPage by rememberSaveable { mutableLongStateOf(0L) }
     val appointmentUi = vm.appointmentUi
-    BackHandler(enabled = tab !in primaryPages) { tab = lastPrimaryPage }
+    var packingOutingId by rememberSaveable(state.uid) { mutableStateOf<String?>(null) }
+    var packingArchive by rememberSaveable(state.uid) { mutableStateOf(false) }
+    fun resetPackingPage() {
+        packingOutingId = null
+        packingArchive = false
+    }
+    fun backFromSecondaryPage() {
+        moreMenuExpanded = false
+        if (tab == AppPage.PACKING && (packingOutingId != null || packingArchive)) {
+            resetPackingPage()
+        } else {
+            tab = lastPrimaryPage
+        }
+    }
+    BackHandler(enabled = tab !in primaryPages, onBack = ::backFromSecondaryPage)
     var editing by vm.taskEditorRevision
     var taskEditSelection by vm.taskEditorSelection
     var itemAction by remember { mutableStateOf<ItemActionTarget?>(null) }
@@ -446,6 +461,21 @@ fun KinderApp(
                                         },
                                     )
                                     DropdownMenuItem(
+                                        text = { Text(text(TextKey.PACKING_LISTS)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Checklist,
+                                                null,
+                                                tint = AppTheme.colors.secondary,
+                                            )
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            resetPackingPage()
+                                            tab = AppPage.PACKING
+                                        },
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(text(TextKey.HISTORY)) },
                                         leadingIcon = {
                                             Icon(
@@ -500,12 +530,7 @@ fun KinderApp(
                     },
                     navigationIcon = {
                         if (tab !in primaryPages)
-                            IconButton(
-                                onClick = {
-                                    moreMenuExpanded = false
-                                    tab = lastPrimaryPage
-                                }
-                            ) {
+                            IconButton(onClick = ::backFromSecondaryPage) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, text(TextKey.BACK))
                             }
                     },
@@ -816,6 +841,19 @@ fun KinderApp(
                         FamilyListPage(FamilyListKind.SHOPPING, state, vm, showIntroductions)
                     AppPage.GIFTS ->
                         FamilyListPage(FamilyListKind.GIFTS, state, vm, showIntroductions)
+                    AppPage.PACKING ->
+                        key(state.uid) {
+                            PackingListsPage(
+                                state,
+                                vm,
+                                busy,
+                                packingOutingId,
+                                packingArchive,
+                                onOpenOuting = { packingOutingId = it },
+                                onOpenArchive = { packingArchive = true },
+                                onReturnToOverview = ::resetPackingPage,
+                            )
+                        }
                     AppPage.STATISTICS ->
                         StatisticsScreen(
                             state,

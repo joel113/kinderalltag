@@ -127,6 +127,50 @@ service cloud.firestore {
     function activityLabelAt(d, index) {
       return d.labels.size() <= index || validActivityLabel(d.labels[index], d.snapshot.labelIds[index]);
     }
+    function packingName(value) {
+      return value is string && value.matches('^[^\n\r]{1,120}$')
+        && value.matches('^[^\n\r]*[^\\s\\p{Z}\\x{001c}-\\x{001f}][^\n\r]*$');
+    }
+    function packingItems(items) {
+      return items is list && items.size() >= 1 && items.size() <= 100
+        && items.toSet().size() == items.size()
+        && items.join('\n').split('\n') == items
+        && items.join('\n').matches('^[^\r\n]{1,120}(\n[^\r\n]{1,120})*$')
+        && !items.join('\n').matches('(?s).*(^|\n)[\\s\\p{Z}\\x{001c}-\\x{001f}]*(\n|$).*');
+    }
+    match /households/family/packingTemplates/{templateId} {
+      function validTemplate(d) {
+        return exactFields(d, ['name', 'items', 'version'])
+          && packingName(d.name) && packingItems(d.items) && d.version is int;
+      }
+      allow read, delete: if member();
+      allow create: if member() && validTemplate(request.resource.data)
+        && request.resource.data.version == 0;
+      allow update: if member() && validTemplate(request.resource.data)
+        && request.resource.data.version == resource.data.version + 1;
+    }
+    match /households/family/packingOutings/{outingId} {
+      function validOuting(d) {
+        return exactFields(d, ['name', 'templateName', 'items', 'startedMillis', 'checkedItems', 'archived'])
+          && packingName(d.name) && packingName(d.templateName) && packingItems(d.items)
+          && d.startedMillis is int && d.startedMillis > 0
+          && d.checkedItems == [] && d.archived == false;
+      }
+      function validCheckChange(d) {
+        return d.diff(resource.data).affectedKeys().hasOnly(['checkedItems'])
+          && d.checkedItems is list && d.checkedItems.size() <= resource.data.items.size()
+          && d.checkedItems.toSet().size() == d.checkedItems.size()
+          && d.checkedItems.hasOnly(resource.data.items);
+      }
+      function validArchive(d) {
+        return d.diff(resource.data).affectedKeys().hasOnly(['archived']) && d.archived == true;
+      }
+      allow read: if member();
+      allow create: if member() && validOuting(request.resource.data);
+      allow update: if member() && resource.data.archived == false
+        && (validCheckChange(request.resource.data) || validArchive(request.resource.data));
+      allow delete: if false;
+    }
     match /households/family/listLabels/{labelId} {
       allow read: if member();
       allow create: if member() && validListLabel(request.resource.data) && request.resource.data.id == labelId && request.resource.data.version == 0;

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test, before, after, beforeEach } from 'node:test';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, writeBatch, Timestamp } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, doc, collection, disableNetwork, enableNetwork, getDoc, getDocFromCache, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, writeBatch, Timestamp } from 'firebase/firestore';
 
 let env;
 const path = 'households/family';
@@ -980,4 +980,114 @@ test('overall task edits validate their metadata mask and remain member-only fut
     seriesFields: ['title', 'notes', 'childId', 'responsibleParentId'],
     task: { ...data.task, times, slotOrigins: seconds.map(value => `source|${value}`), responsibleParentId: 'parent-b' } }));
   assert.equal((await getDoc(doc(db, `${path}/revisions/source`))).data().title, 'Testaufgabe');
+});
+
+const packingTemplate = {
+  name: 'Zu Oma', items: ['Zahnbürste', 'Kuscheltier', 'Bücher, Spiele'], version: 0,
+};
+const packingOuting = {
+  name: 'Oma am Wochenende',
+  templateName: packingTemplate.name,
+  items: packingTemplate.items,
+  startedMillis: 1797912000000,
+  checkedItems: [],
+  archived: false,
+};
+const packingTemplateRef = db => doc(db, `${path}/packingTemplates/oma`);
+const packingOutingRef = (db, id = 'weekend') => doc(db, `${path}/packingOutings/${id}`);
+
+test('packing templates and outings are shared only with household members', async () => {
+  const a = dbFor('parent-a'), b = dbFor('parent-b');
+  await assertSucceeds(setDoc(packingTemplateRef(a), packingTemplate));
+  await assertSucceeds(setDoc(packingOutingRef(b), packingOuting));
+  for (const db of [a, b]) {
+    await assertSucceeds(getDoc(packingTemplateRef(db)));
+    await assertSucceeds(getDocs(collection(db, `${path}/packingOutings`)));
+  }
+  for (const db of [dbFor('stranger'), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDoc(packingTemplateRef(db)));
+    await assertFails(getDocs(collection(db, `${path}/packingOutings`)));
+    await assertFails(setDoc(doc(db, `${path}/packingTemplates/other`), packingTemplate));
+    await assertFails(setDoc(packingOutingRef(db, 'other'), packingOuting));
+    await assertFails(updateDoc(packingOutingRef(db), { checkedItems: arrayUnion('Kuscheltier') }));
+    await assertFails(deleteDoc(packingTemplateRef(db)));
+  }
+});
+
+test('packing templates validate names, ordered items, and versions', async () => {
+  const db = dbFor('parent-a');
+  await assertSucceeds(setDoc(packingTemplateRef(db), packingTemplate));
+  await assertSucceeds(updateDoc(packingTemplateRef(db), { name: 'Urlaub', version: 1 }));
+  await assertFails(updateDoc(packingTemplateRef(db), { name: 'Reise', version: 1 }));
+  for (const [index, fields] of [
+    { name: '' }, { name: '  ' }, { name: '\u00a0' }, { name: 'Vorlage\nZeile' }, { name: 'a'.repeat(121) },
+    { items: [] }, { items: [''] }, { items: ['  '] }, { items: ['\u00a0'] }, { items: ['okay', '  ', 'also okay'] },
+    { items: ['Zeile\numbruch'] }, { items: ['Zeile\rumbruch'] }, { items: [1] },
+    { items: ['Buch', 'Buch'] }, { items: ['x'.repeat(121)] },
+    { items: Array.from({ length: 101 }, (_, i) => String(i)) },
+    { version: 1 }, { extra: true },
+  ].entries()) {
+    await assertFails(setDoc(doc(db, `${path}/packingTemplates/invalid-${index}`), {
+      ...packingTemplate, ...fields,
+    }));
+  }
+  const boundary = Array.from({ length: 100 }, (_, i) => String(i).padStart(120, 'x'));
+  await assertSucceeds(setDoc(doc(db, `${path}/packingTemplates/boundary`), {
+    ...packingTemplate, name: "🧳".repeat(120), items: boundary,
+  }));
+});
+
+test('packing outings start unchecked from independent snapshots that survive template edits and deletion', async () => {
+  const a = dbFor('parent-a'), db = dbFor('parent-b');
+  await assertSucceeds(setDoc(packingTemplateRef(a), packingTemplate));
+  await assertSucceeds(setDoc(packingOutingRef(a), packingOuting));
+  const cachedTemplate = (await getDoc(packingTemplateRef(a))).data();
+  const cached = packingOutingRef(a, 'offline-start');
+  await disableNetwork(a);
+  const started = assertSucceeds(setDoc(cached, {
+    ...packingOuting, templateName: cachedTemplate.name, items: cachedTemplate.items,
+  }));
+  const checked = assertSucceeds(updateDoc(cached, { checkedItems: arrayUnion('Kuscheltier') }));
+  try {
+    assert.equal((await getDocFromCache(cached)).metadata.hasPendingWrites, true);
+    assert.deepEqual((await getDocFromCache(cached)).data().checkedItems, ['Kuscheltier']);
+    await assertSucceeds(updateDoc(packingTemplateRef(db), { items: ['Jacke'], version: 1 }));
+    await assertSucceeds(deleteDoc(packingTemplateRef(db)));
+  } finally {
+    await enableNetwork(a);
+    await Promise.all([started, checked]);
+  }
+  assert.deepEqual((await getDoc(packingOutingRef(db))).data(), packingOuting);
+  assert.deepEqual((await getDoc(packingOutingRef(db, 'offline-start'))).data(), {
+    ...packingOuting, checkedItems: ['Kuscheltier'],
+  });
+  for (const [index, fields] of [
+    { items: [''] }, { checkedItems: ['Kuscheltier'] }, { archived: true },
+    { startedMillis: 0 }, { templateName: '' }, { extra: 'unexpected' },
+  ].entries()) {
+    await assertFails(setDoc(packingOutingRef(db, `invalid-${index}`), { ...packingOuting, ...fields }));
+  }
+});
+
+test('concurrent packing checks merge, and archiving freezes the outing and its progress', async () => {
+  const a = packingOutingRef(dbFor('parent-a')), b = packingOutingRef(dbFor('parent-b'));
+  await assertSucceeds(setDoc(a, packingOuting));
+  await Promise.all([
+    assertSucceeds(updateDoc(a, { checkedItems: arrayUnion('Kuscheltier') })),
+    assertSucceeds(updateDoc(b, { checkedItems: arrayUnion('Zahnbürste') })),
+  ]);
+  assert.deepEqual(new Set((await getDoc(b)).data().checkedItems), new Set(['Kuscheltier', 'Zahnbürste']));
+  await assertSucceeds(updateDoc(a, { checkedItems: arrayRemove('Kuscheltier') }));
+  await assertFails(updateDoc(a, { checkedItems: arrayUnion('Nicht auf der Liste') }));
+  await assertFails(updateDoc(a, { checkedItems: ['Zahnbürste', 'Zahnbürste'] }));
+  await assertFails(updateDoc(a, { items: ['Zahnbürste'] }));
+  await assertFails(updateDoc(a, { name: 'Ein anderer Ausflug' }));
+  await assertFails(updateDoc(a, { archived: true, checkedItems: [] }));
+  await assertSucceeds(updateDoc(b, { archived: true }));
+  await assertFails(updateDoc(a, { checkedItems: arrayRemove('Zahnbürste') }));
+  await assertFails(updateDoc(a, { archived: false }));
+  await assertFails(deleteDoc(a));
+  assert.deepEqual((await getDoc(a)).data(), {
+    ...packingOuting, checkedItems: ['Zahnbürste'], archived: true,
+  });
 });

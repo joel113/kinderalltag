@@ -361,6 +361,44 @@ class FamilyViewModel(val repository: FamilyRepository) : ViewModel() {
 
     fun addListStarters(group: LabelGroup) = listChange { repository.lists.addStarters(group) }
 
+    internal fun savePackingTemplate(
+        template: PackingTemplate,
+        creating: Boolean,
+        done: () -> Unit,
+    ) = listChange {
+        repository.packing.saveTemplate(template, creating)
+        done()
+    }
+
+    internal fun deletePackingTemplate(template: PackingTemplate, done: () -> Unit) = listChange {
+        repository.packing.deleteTemplate(template)
+        done()
+    }
+
+    internal fun archivePackingOuting(outing: PackingOuting, done: () -> Unit) = listChange {
+        repository.packing.archive(outing)
+        done()
+    }
+
+    internal fun startPackingOuting(template: PackingTemplate, name: String): String? =
+        try {
+            repository.packing.start(template, name) { message.value = it }
+        } catch (e: LocalizedArgumentException) {
+            listError.value = e.message
+            null
+        } catch (e: LocalizedStateException) {
+            listError.value = e.message
+            null
+        }
+
+    internal fun checkPackingItem(outing: PackingOuting, item: String, checked: Boolean) {
+        try {
+            repository.packing.setChecked(outing, item, checked) { message.value = it }
+        } catch (e: IllegalStateException) {
+            message.value = text(TextKey.PACKING_CHECK_FAILED)
+        }
+    }
+
     private fun listChange(block: suspend () -> Unit) =
         viewModelScope.launch {
             busy.value = true

@@ -30,6 +30,8 @@ data class FamilyState(
     val listActivity: List<ListActivity> = emptyList(),
     val listLabels: List<FamilyLabel> = emptyList(),
     val listOrders: List<FamilyListOrder> = emptyList(),
+    val packingTemplates: List<PackingTemplate> = emptyList(),
+    val packingOutings: List<PackingOuting> = emptyList(),
     val fromCache: Boolean = true,
     val pending: Boolean = false,
     val error: String? = null,
@@ -53,6 +55,8 @@ private val DATA_COLLECTIONS =
         "listActivity",
         "listLabels",
         "listOrders",
+        PACKING_TEMPLATES,
+        PACKING_OUTINGS,
     )
 
 class FamilyRepository(private val auth: FirebaseAuth, private val db: FirebaseFirestore) {
@@ -65,6 +69,7 @@ class FamilyRepository(private val auth: FirebaseAuth, private val db: FirebaseF
         )
     val state = mutable.asStateFlow()
     val lists = FamilyLists(auth, db) { mutable.value }
+    internal val packing = PackingLists(auth, db) { mutable.value }
     private val household = db.collection("households").document("family")
     private var membership: ListenerRegistration? = null
     private val listeners = mutableListOf<ListenerRegistration>()
@@ -242,6 +247,18 @@ class FamilyRepository(private val auth: FirebaseAuth, private val db: FirebaseF
                         mutable.value =
                             mutable.value.copy(
                                 listActivity = snapshot.documents.map(::decodeListActivity)
+                            )
+                    }
+                    observeCollection(PACKING_TEMPLATES) { snapshot ->
+                        mutable.value =
+                            mutable.value.copy(
+                                packingTemplates = snapshot.documents.map { it.packingTemplate() }
+                            )
+                    }
+                    observeCollection(PACKING_OUTINGS) { snapshot ->
+                        mutable.value =
+                            mutable.value.copy(
+                                packingOutings = snapshot.documents.map { it.packingOuting() }
                             )
                     }
                     observeCollection("itemOperations") { snapshot ->

@@ -17,6 +17,8 @@ private fun sourceLabel(source: String): String =
         "listItems" -> text(TextKey.SHOPPING_GIFT_IDEAS)
         "listActivity" -> text(TextKey.LIST_HISTORY)
         "listLabels" -> text(TextKey.LIST_LABELS)
+        PACKING_TEMPLATES -> text(TextKey.PACKING_TEMPLATES)
+        PACKING_OUTINGS -> text(TextKey.PACKING_LISTS)
         "membership" -> text(TextKey.FAMILY_ACCESS)
         else -> source
     }

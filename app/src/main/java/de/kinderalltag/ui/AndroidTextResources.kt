@@ -1017,6 +1017,33 @@ internal val TextKey.resourceId: Int
             TextKey.HIDE -> R.string.msg_hide
             TextKey.BOUGHT_1F118D -> R.string.msg_bought_1f118d
             TextKey.RESTORED_9B1B84 -> R.string.msg_restored_9b1b84
+            TextKey.PACKING_LISTS -> R.string.msg_packing_lists
+            TextKey.PACKING_ACTIVE -> R.string.msg_packing_active
+            TextKey.PACKING_TEMPLATES -> R.string.msg_packing_templates
+            TextKey.PACKING_ARCHIVE -> R.string.msg_packing_archive
+            TextKey.PACKING_NEW_TEMPLATE -> R.string.msg_packing_new_template
+            TextKey.PACKING_EDIT_TEMPLATE -> R.string.msg_packing_edit_template
+            TextKey.PACKING_START -> R.string.msg_packing_start
+            TextKey.PACKING_OUTING_NAME -> R.string.msg_packing_outing_name
+            TextKey.PACKING_ITEMS -> R.string.msg_packing_items
+            TextKey.PACKING_NO_ACTIVE -> R.string.msg_packing_no_active
+            TextKey.PACKING_NO_TEMPLATES -> R.string.msg_packing_no_templates
+            TextKey.PACKING_NO_ARCHIVED -> R.string.msg_packing_no_archived
+            TextKey.PACKING_NOT_AVAILABLE -> R.string.msg_packing_not_available
+            TextKey.PACKING_PROGRESS -> R.string.msg_packing_progress
+            TextKey.PACKING_FROM_TEMPLATE -> R.string.msg_packing_from_template
+            TextKey.PACKING_DELETE_TEMPLATE -> R.string.msg_packing_delete_template
+            TextKey.PACKING_DELETE_TEMPLATE_HELP -> R.string.msg_packing_delete_template_help
+            TextKey.PACKING_ARCHIVE_OUTING -> R.string.msg_packing_archive_outing
+            TextKey.PACKING_ARCHIVE_HELP -> R.string.msg_packing_archive_help
+            TextKey.PACKING_NAME_LENGTH -> R.string.msg_packing_name_length
+            TextKey.PACKING_ITEM_COUNT -> R.string.msg_packing_item_count
+            TextKey.PACKING_ITEM_LENGTH -> R.string.msg_packing_item_length
+            TextKey.PACKING_DUPLICATE_ITEMS -> R.string.msg_packing_duplicate_items
+            TextKey.PACKING_TEMPLATE_CHANGED -> R.string.msg_packing_template_changed
+            TextKey.PACKING_CHANGE_FAILED -> R.string.msg_packing_change_failed
+            TextKey.PACKING_START_FAILED -> R.string.msg_packing_start_failed
+            TextKey.PACKING_CHECK_FAILED -> R.string.msg_packing_check_failed
         }
 
 internal val QuantityKey.resourceId: Int
