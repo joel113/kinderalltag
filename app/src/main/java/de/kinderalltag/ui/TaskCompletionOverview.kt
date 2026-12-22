@@ -166,7 +166,7 @@ internal fun TaskCompletionOverview(
                                         else
                                             ": " +
                                                 day.cells.joinToString("; ") {
-                                                    "${formats.time(it.occurrence.time)} ${trackerStatusLabel(it.status)}"
+                                                    "${formats.time(it.occurrence.time)} ${if (it.occurrence.additional) text(TextKey.ADDITIONAL_TASK_COMPLETION) else trackerStatusLabel(it.status)}"
                                                 }
                                 TrackerDay(
                                     day,
@@ -230,7 +230,7 @@ internal fun TaskCompletionOverview(
                                     color = trackerStatusColor(cell.status),
                                 ) {}
                                 Text(
-                                    "${formats.time(cell.occurrence.time)} · ${trackerStatusLabel(cell.status)}",
+                                    "${formats.time(cell.occurrence.time)} · ${if (cell.occurrence.additional) text(TextKey.ADDITIONAL_TASK_COMPLETION) else trackerStatusLabel(cell.status)}",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }

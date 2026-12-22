@@ -59,6 +59,7 @@ internal fun TaskOccurrenceChoices(
     now: Instant,
     deleting: Boolean,
     enabled: Boolean,
+    scope: OperationScope = OperationScope.SINGLE,
     onSelect: (Occurrence) -> Unit,
 ) {
     val formats = rememberDateTimeFormats()
@@ -69,8 +70,7 @@ internal fun TaskOccurrenceChoices(
         occurrences.forEach { occurrence ->
             val selected = occurrence.id == selectedId
             val blocked =
-                if (deleting) null
-                else taskEditBlockReason(occurrence, state.revisions, state.events, now)
+                if (deleting) null else taskEditBlockReason(occurrence, state.events, now, scope)
             val selectable = enabled && blocked == null
             Surface(
                 modifier =

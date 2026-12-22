@@ -234,7 +234,7 @@ class ItemOperationsTest {
     }
 
     @Test
-    fun overdueRecurringInstancesStayProtectedButOneOffsCanMoveBackwards() {
+    fun overdueRecurringInstancesAndOneOffsCanMoveIndividually() {
         val recurring = original(hour = 8)
         val edit =
             editTask(
@@ -247,8 +247,8 @@ class ItemOperationsTest {
                         times = listOf(recurring.time),
                     ),
             )
-        assertTrue(tasks(day, listOf(edit)).any { it.id == recurring.id })
-        assertFalse(tasks(day.plusDays(1), listOf(edit)).any { it.id == recurring.id })
+        assertFalse(tasks(day, listOf(edit)).any { it.id == recurring.id })
+        assertTrue(tasks(day.plusDays(1), listOf(edit)).any { it.id == recurring.id })
         val oneOff =
             task.copy(frequency = Frequency.ONCE, start = day, times = listOf(recurring.time))
         val past = oneOff.copy(start = day.minusDays(1))

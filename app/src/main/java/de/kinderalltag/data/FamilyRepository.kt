@@ -513,20 +513,12 @@ class FamilyRepository(private val auth: FirebaseAuth, private val db: FirebaseF
                     } && request.task?.active == true
                 require(
                     (original != null &&
-                        (original.instant > now ||
-                            (request.scope == OperationScope.SINGLE &&
-                                isOneOffTaskSource(
-                                    state.revisions,
-                                    request.itemId,
-                                    request.sourceId,
-                                ))) &&
+                        !original.additional &&
+                        (request.scope == OperationScope.SINGLE || original.instant > now) &&
                         Schedule.activeCompletions(state.events, original.id).isEmpty()) ||
                         (resuming && Instant.ofEpochMilli(request.actualStartMillis) > now)
                 ) {
-                    text(
-                        TextKey
-                            .CONFIRMED_OCCURRENCES_AND_RECURRING_TASKS_THAT_HAVE_STARTED_REMAIN_UNCHA
-                    )
+                    text(TextKey.TASK_EDIT_PROTECTED_HELP)
                 }
                 requireNotNull(request.task).validate()
                 if (request.scope == OperationScope.SINGLE)

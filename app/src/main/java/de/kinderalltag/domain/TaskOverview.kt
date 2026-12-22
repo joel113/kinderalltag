@@ -18,11 +18,18 @@ fun taskOverviewTimings(
     period: HistoryPeriod? = null,
 ): Map<String, TaskOverviewTiming> {
     val occurrences =
-        if (period == null)
-            taskIds.flatMap {
-                ManagedTasks.futureOccurrences(revisions, events, operations, it, now)
-            }
-        else
+        if (period == null) {
+            val pendingOneOffs =
+                ManagedTasks.definitions(revisions, events, operations, now)
+                    .filter { it.taskId in taskIds && it.frequency == Frequency.ONCE }
+                    .flatMap {
+                        ManagedTasks.openOneOffOccurrences(it, revisions, events, operations)
+                    }
+            (taskIds.flatMap {
+                    ManagedTasks.futureOccurrences(revisions, events, operations, it, now)
+                } + pendingOneOffs)
+                .distinctBy { it.id }
+        } else
             (0L..ChronoUnit.DAYS.between(period.from, period.to))
                 .flatMap {
                     ManagedTasks.occurrences(

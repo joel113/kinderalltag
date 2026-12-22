@@ -1,6 +1,32 @@
 package de.kinderalltag.text
 
 enum class TextKey(val resourceName: String, val german: String) {
+    EDIT_TASK_SERIES("msg_edit_task_series", "Aufgabenserie bearbeiten"),
+    EDIT_TASK_SERIES_HELP(
+        "msg_edit_task_series_help",
+        "Änderungen gelten für alle kommenden, unbestätigten Ausführungen. Der Verlauf und Bestätigungen bleiben erhalten. Individuell verschobene Termine behalten ihr Datum und ihre Uhrzeit.",
+    ),
+    SINGLE_TASK_RESCHEDULING_HELP(
+        "msg_single_task_rescheduling_help",
+        "Diese einzelne Ausführung kann vorgezogen oder nachgeholt werden, auch wenn sie bereits überfällig ist. Du kannst sie vor oder nach dem geplanten Zeitpunkt bestätigen. Der übrige Zeitplan bleibt unverändert.",
+    ),
+    TASK_EDIT_PROTECTED_HELP(
+        "msg_task_edit_protected_help",
+        "Bestätigte Ausführungen bleiben erhalten. Korrigiere zuerst die Bestätigung, um eine Ausführung zu verschieben. Änderungen ab dieser Ausführung sind nur für zukünftige Ausführungen möglich.",
+    ),
+    PLEASE_SELECT_TASK_OCCURRENCE(
+        "msg_please_select_task_occurrence",
+        "Bitte eine Ausführung auswählen.",
+    ),
+    ADDITIONAL_TASK_COMPLETION("msg_additional_task_completion", "Zusätzlich erledigt"),
+    ADDITIONAL_TASK_COMPLETION_HELP(
+        "msg_additional_task_completion_help",
+        "Trage eine zusätzliche Erledigung ein. Der regelmäßige Zeitplan und die nächste geplante Ausführung bleiben unverändert.",
+    ),
+    ADDITIONAL_TASK_COMPLETION_PAST_ONLY(
+        "msg_additional_task_completion_past_only",
+        "Bitte einen Zeitpunkt wählen, der bereits vergangen ist.",
+    ),
     DEFAULT_APPOINTMENT_DURATION("msg_default_appointment_duration", "Standarddauer für Termine"),
     APPOINTMENT_DURATION_RANGE(
         "msg_appointment_duration_range",

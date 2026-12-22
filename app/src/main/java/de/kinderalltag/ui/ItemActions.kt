@@ -36,23 +36,36 @@ internal data class TaskEditSelection(
 
 internal fun taskEditBlockReason(
     occurrence: Occurrence?,
-    revisions: List<TaskRevision>,
     events: List<CareEvent>,
     now: Instant,
+    scope: OperationScope = OperationScope.SINGLE,
 ): String? =
     when {
-        occurrence == null -> text(TextKey.PLEASE_SELECT_AN_UPCOMING_OCCURRENCE)
+        occurrence == null -> text(TextKey.PLEASE_SELECT_TASK_OCCURRENCE)
         Schedule.activeCompletions(events, occurrence.id).isNotEmpty() ->
             text(TextKey.THIS_OCCURRENCE_IS_ALREADY_CONFIRMED_AND_REMAINS_UNCHANGED_PLEASE_SELECT)
-        occurrence.instant <= now &&
-            !isOneOffTaskSource(
-                revisions,
-                occurrence.revision.taskId,
-                occurrence.sourceRevisionId,
-            ) ->
+        occurrence.instant <= now && scope != OperationScope.SINGLE ->
             text(TextKey.THIS_OCCURRENCE_S_SCHEDULED_TIME_IS_ALREADY_IN_THE_PAST_ONLY_UPCOMING_RE)
         else -> null
     }
+
+/** Overall edits begin at the next unconfirmed execution; completed snapshots stay pinned. */
+internal fun taskSeriesEditSelection(
+    state: FamilyState,
+    task: TaskRevision,
+    now: Instant,
+): TaskEditSelection? {
+    if (!task.active || task.frequency == Frequency.ONCE) return null
+    val occurrence =
+        state.futureTaskOccurrences(task.taskId, now).firstOrNull {
+            !it.additional && Schedule.activeCompletions(state.events, it.id).isEmpty()
+        } ?: return null
+    return TaskEditSelection(
+        occurrence,
+        OperationScope.ALL,
+        state.version(ItemType.TASK, task.taskId),
+    )
+}
 
 internal fun taskOperation(
     occurrence: Occurrence,
@@ -150,6 +163,16 @@ internal fun initialTaskActionOccurrence(
     val task = target.task?.revision ?: target.definition
     return target.task
         ?: task?.let { definition ->
+            val openOneOff =
+                ManagedTasks.openOneOffOccurrences(
+                        definition,
+                        state.revisions,
+                        state.events,
+                        state.itemOperations,
+                    )
+                    .firstOrNull()
+            if (openOneOff != null) return@let openOneOff
+
             val today = now.atZone(FAMILY_ZONE).toLocalDate()
             val first = maxOf(today, definition.start)
             val upcoming =
@@ -221,8 +244,7 @@ internal fun ItemActionDialog(
     val selected =
         instances.firstOrNull { it.id == selectedId }
             ?: instances.firstOrNull {
-                target.deleting ||
-                    taskEditBlockReason(it, state.revisions, state.events, now) == null
+                target.deleting || taskEditBlockReason(it, state.events, now) == null
             }
             ?: instances.firstOrNull()
     val recurring =
@@ -232,7 +254,7 @@ internal fun ItemActionDialog(
             } ||
                 state.itemOperations.any {
                     it.itemId == definition.taskId &&
-                        it.scope == OperationScope.FOLLOWING &&
+                        it.scope != OperationScope.SINGLE &&
                         it.task?.frequency?.let { value -> value != Frequency.ONCE } == true
                 }
         } ?: (target.appointment?.series?.repeat != AppointmentRepeat.ONCE)
@@ -246,7 +268,7 @@ internal fun ItemActionDialog(
         }
     var confirming by remember(target) { mutableStateOf(false) }
     LaunchedEffect(target) { vm.operationError.value = null }
-    val editBlockReason = taskEditBlockReason(selected, state.revisions, state.events, now)
+    val editBlockReason = taskEditBlockReason(selected, state.events, now, scope)
     val editable = editBlockReason == null
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -298,6 +320,7 @@ internal fun ItemActionDialog(
                             now,
                             target.deleting,
                             !busy,
+                            scope = scope,
                         ) {
                             selectedId = it.id
                             confirming = false
@@ -365,7 +388,11 @@ internal fun ItemActionDialog(
                         }
                         if (!target.deleting)
                             Text(
-                                text(TextKey.YOU_CAN_CHANGE_THE_DATE_AND_TIME_IN_THE_NEXT_STEP),
+                                text(
+                                    if (scope == OperationScope.SINGLE)
+                                        TextKey.SINGLE_TASK_RESCHEDULING_HELP
+                                    else TextKey.YOU_CAN_CHANGE_THE_DATE_AND_TIME_IN_THE_NEXT_STEP
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         if (selected == null) Text(text(TextKey.THERE_IS_NO_VISIBLE_OCCURRENCE))

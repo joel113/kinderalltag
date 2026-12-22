@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -321,7 +318,19 @@ fun KinderApp(
     var editing by vm.taskEditorRevision
     var taskEditSelection by vm.taskEditorSelection
     var itemAction by remember { mutableStateOf<ItemActionTarget?>(null) }
+    var additionalTask by remember { mutableStateOf<TaskRevision?>(null) }
     var editorOpen by vm.taskEditorOpen
+    fun openTaskEditor(selection: TaskEditSelection) {
+        itemAction = null
+        taskEditSelection = selection
+        editing =
+            if (selection.scope != OperationScope.SINGLE)
+                state.taskDefinitions(Instant.now(), true).firstOrNull {
+                    it.taskId == selection.occurrence.revision.taskId
+                } ?: selection.occurrence.revision
+            else selection.occurrence.revision
+        editorOpen = true
+    }
     LaunchedEffect(editorOpen) { if (editorOpen) vm.taskError.value = null }
     var selected by remember { mutableStateOf<Occurrence?>(null) }
     var openedInitial by rememberSaveable { mutableStateOf(false) }
@@ -753,6 +762,8 @@ fun KinderApp(
                             showCalendar = showCalendars,
                             calendar = taskCalendar,
                             onOpen = { selected = it },
+                            onAdditional = { additionalTask = it },
+                            onEditSeries = ::openTaskEditor,
                             onCalendarChange = {
                                 taskCalendar = it
                                 taskPage = 0
@@ -919,17 +930,7 @@ fun KinderApp(
             state,
             vm,
             onDismiss = { itemAction = null },
-            onEditTask = { selection ->
-                itemAction = null
-                taskEditSelection = selection
-                editing =
-                    if (selection.scope == OperationScope.FOLLOWING)
-                        state.taskDefinitions(Instant.now(), true).firstOrNull {
-                            it.taskId == selection.occurrence.revision.taskId
-                        } ?: selection.occurrence.revision
-                    else selection.occurrence.revision
-                editorOpen = true
-            },
+            onEditTask = ::openTaskEditor,
         )
     }
     FamilyListDialogs(state, vm)
@@ -939,6 +940,18 @@ fun KinderApp(
         vm,
         onImported = { key, done -> inbox.consume(key, done) },
     )
+    additionalTask?.let { task ->
+        AdditionalCompletionDialog(
+            task,
+            state,
+            now,
+            onDismiss = { additionalTask = null },
+            onSave = { occurrence, parentId ->
+                vm.complete(occurrence, parentId)
+                additionalTask = null
+            },
+        )
+    }
     selected?.let { occurrence ->
         LaunchedEffect(occurrence.id) { vm.careError.value = null }
         OccurrenceDialog(
@@ -948,6 +961,10 @@ fun KinderApp(
             now,
             vm.careError.collectAsStateWithLifecycle().value,
             onDismiss = { selected = null },
+            onAdditional = {
+                selected = null
+                additionalTask = occurrence.revision
+            },
             onComplete = { parentId -> vm.complete(occurrence, parentId) },
             onUndo = { vm.undo(occurrence) },
             onEdit = {
@@ -1000,7 +1017,7 @@ internal fun Checklist(
                 (childId == null || it.revision.childId == childId) &&
                 (!onlyMine || isResponsible(it.revision.responsibleParentId, state.uid))
         }
-    val dueTaskIds = due.map { it.revision.taskId }.toSet()
+    val dueTaskIds = due.filterNot { it.additional }.map { it.revision.taskId }.toSet()
     val appointments =
         if (showAppointments) visibleAppointments(state, date, date, childId, onlyMine)
         else emptyList()
@@ -1419,6 +1436,8 @@ private fun TaskList(
     onEdit: (TaskRevision) -> Unit,
     onDelete: (TaskRevision, LocalDate?) -> Unit,
     onArchive: (TaskRevision) -> Unit,
+    onAdditional: (TaskRevision) -> Unit,
+    onEditSeries: (TaskEditSelection) -> Unit,
 ) {
     val formats = rememberDateTimeFormats()
     val selectedPeriod = calendar.period.takeIf { showCalendar && calendar.filterActive }
@@ -1537,7 +1556,8 @@ private fun TaskList(
                 selectedPeriod != null &&
                     (selectedPeriod.to < today ||
                         task.end?.let { it < today } == true ||
-                        (task.frequency == Frequency.ONCE && task.start < today))
+                        (task.frequency == Frequency.ONCE &&
+                            (timings[task.taskId]?.date ?: task.start) < today))
             val child =
                 state.sections.firstOrNull { it.id == task.childId }
                     ?: Child(task.childId, text(TextKey.AREA))
@@ -1637,6 +1657,14 @@ private fun TaskList(
             busy,
             now,
             onDismiss = { details = null },
+            onAdditional = {
+                details = null
+                onAdditional(it)
+            },
+            onEditSeries = {
+                details = null
+                onEditSeries(it)
+            },
             onOpen = {
                 details = null
                 onOpen(it)
@@ -1703,6 +1731,7 @@ internal fun OccurrenceDialog(
     onUndo: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onAdditional: (() -> Unit)? = null,
 ) {
     val formats = rememberDateTimeFormats()
     val completed = Schedule.activeCompletions(state.events, occurrence.id)
@@ -1720,7 +1749,10 @@ internal fun OccurrenceDialog(
     var completedById by rememberSaveable(occurrence.id) { mutableStateOf(state.uid) }
     ItemDetailsDialog(
         occurrence.revision.title,
-        text(TextKey.TASK_OCCURRENCE),
+        text(
+            if (occurrence.additional) TextKey.ADDITIONAL_TASK_COMPLETION
+            else TextKey.TASK_OCCURRENCE
+        ),
         onDismiss,
         actions = {
             saveError?.let {
@@ -1730,13 +1762,19 @@ internal fun OccurrenceDialog(
                 secondary =
                     buildList {
                         if (
-                            (occurrence.instant > now ||
-                                isOneOffTaskSource(
-                                    state.revisions,
-                                    occurrence.revision.taskId,
-                                    occurrence.sourceRevisionId,
-                                )) && completed.isEmpty()
+                            onAdditional != null &&
+                                occurrence.revision.frequency != Frequency.ONCE &&
+                                !occurrence.additional
                         )
+                            add(
+                                DetailActionSpec(
+                                    text(TextKey.ADDITIONAL_TASK_COMPLETION),
+                                    Icons.Default.AddTask,
+                                    visible && state.error == null,
+                                    onClick = onAdditional,
+                                )
+                            )
+                        if (!occurrence.additional && completed.isEmpty())
                             add(
                                 DetailActionSpec(
                                     text(TextKey.EDIT),
@@ -1747,14 +1785,46 @@ internal fun OccurrenceDialog(
                             )
                     },
                 deleteAction =
-                    DetailActionSpec(
-                        text(TextKey.DELETE),
-                        Icons.Default.DeleteOutline,
-                        visible && !state.fromCache && state.error == null,
-                        onClick = onDelete,
-                    ),
+                    if (occurrence.additional) null
+                    else
+                        DetailActionSpec(
+                            text(TextKey.DELETE),
+                            Icons.Default.DeleteOutline,
+                            visible && !state.fromCache && state.error == null,
+                            onClick = onDelete,
+                        ),
                 primary = {
-                    if (completed.isEmpty())
+                    if (completed.isEmpty()) {
+                        Text(
+                            text(TextKey.COMPLETED_BY),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            state.parents.forEach { parent ->
+                                FilterChip(
+                                    selected = completedById == parent.id,
+                                    onClick = { completedById = parent.id },
+                                    enabled = visible && state.error == null,
+                                    modifier = Modifier.weight(1f),
+                                    label = {
+                                        Text(
+                                            parent.name +
+                                                if (parent.id == state.uid) text(TextKey.ME)
+                                                else "",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                    leadingIcon =
+                                        if (completedById == parent.id)
+                                            ({ Icon(Icons.Default.Check, null) })
+                                        else null,
+                                )
+                            }
+                        }
                         Button(
                             onClick = { completedById?.let(onComplete) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -1768,7 +1838,7 @@ internal fun OccurrenceDialog(
                             Spacer(Modifier.width(8.dp))
                             Text(text(TextKey.MARK_AS_COMPLETED))
                         }
-                    else
+                    } else
                         OutlinedButton(
                             enabled = visible && state.error == null,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -1840,29 +1910,6 @@ internal fun OccurrenceDialog(
                     text(TextKey.A_LATE_CONFIRMATION_RECORDS_THE_CURRENT_TIME),
                     style = MaterialTheme.typography.bodySmall,
                 )
-            DetailSection(text(TextKey.COMPLETED_BY), AppTheme.colors.background) {
-                Column(
-                    Modifier.selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    state.parents.forEach { parent ->
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .selectable(
-                                    selected = completedById == parent.id,
-                                    onClick = { completedById = parent.id },
-                                    role = Role.RadioButton,
-                                )
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = completedById == parent.id, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(parent.name + if (parent.id == state.uid) text(TextKey.ME) else "")
-                        }
-                    }
-                }
-            }
         }
         if (events.isNotEmpty())
             DetailSection(text(TextKey.CONFIRMATIONS_CORRECTIONS), AppTheme.colors.background) {
@@ -2377,6 +2424,8 @@ private fun TaskEditor(
                     title = {
                         Text(
                             if (existing == null) text(TextKey.NEW_TASK)
+                            else if (selection?.scope == OperationScope.ALL)
+                                text(TextKey.EDIT_TASK_SERIES)
                             else text(TextKey.EDIT_TASK)
                         )
                     },
@@ -2407,12 +2456,15 @@ private fun TaskEditor(
                     if (existing != null)
                         item {
                             Text(
-                                text(
-                                    TextKey
-                                        .APPLIES_TO_CONFIRMATIONS_AND_STARTED_RECURRING_OCCURRENCES_ARE_PRESERVED,
-                                    if (single) text(TextKey.ONLY_THIS_OCCURRENCE_BEA118)
-                                    else text(TextKey.THIS_AND_ALL_FOLLOWING_OCCURRENCES_8EB5E8),
-                                )
+                                if (selection?.scope == OperationScope.ALL)
+                                    text(TextKey.EDIT_TASK_SERIES_HELP)
+                                else if (single) text(TextKey.SINGLE_TASK_RESCHEDULING_HELP)
+                                else
+                                    text(
+                                        TextKey
+                                            .APPLIES_TO_CONFIRMATIONS_AND_STARTED_RECURRING_OCCURRENCES_ARE_PRESERVED,
+                                        text(TextKey.THIS_AND_ALL_FOLLOWING_OCCURRENCES_8EB5E8),
+                                    )
                             )
                         }
                     item {

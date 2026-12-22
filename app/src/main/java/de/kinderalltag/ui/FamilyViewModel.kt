@@ -122,7 +122,7 @@ class FamilyViewModel(val repository: FamilyRepository) : ViewModel() {
 
     internal fun saveTaskEdit(selection: TaskEditSelection, draft: TaskRevision, done: () -> Unit) {
         val base =
-            if (selection.scope == OperationScope.FOLLOWING)
+            if (selection.scope != OperationScope.SINGLE)
                 state.value.taskDefinitions(java.time.Instant.now(), true).firstOrNull {
                     it.taskId == selection.occurrence.revision.taskId
                 } ?: selection.occurrence.revision
@@ -132,7 +132,12 @@ class FamilyViewModel(val repository: FamilyRepository) : ViewModel() {
                 draft.copy(slotOrigins = listOf(selection.occurrence.slotOrigin()))
             else ManagedTasks.mapSlots(base, draft)
         applyOperation(
-            taskOperation(selection.occurrence, selection.scope, OperationAction.EDIT, mapped),
+            taskOperation(selection.occurrence, selection.scope, OperationAction.EDIT, mapped)
+                .copy(
+                    seriesFields =
+                        if (selection.scope == OperationScope.ALL) changedSeriesFields(base, draft)
+                        else emptySet()
+                ),
             selection.version,
             done,
         )

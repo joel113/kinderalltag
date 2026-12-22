@@ -59,7 +59,7 @@ internal fun Occurrence.snapshotMap(): Map<String, Any?> =
         "originalDate" to originalDate.toString(),
         "originalTime" to originalTime.toString(),
         "sourceId" to sourceRevisionId,
-    )
+    ) + if (additional) mapOf("additional" to true) else emptyMap()
 
 internal fun occurrenceSnapshot(data: Map<*, *>) =
     Occurrence(
@@ -70,6 +70,7 @@ internal fun occurrenceSnapshot(data: Map<*, *>) =
         LocalDate.parse(data["originalDate"] as String),
         LocalTime.parse(data["originalTime"] as String),
         data["sourceId"] as String,
+        additional = data["additional"] as? Boolean ?: false,
     )
 
 private fun AppointmentSeries.snapshotMap(): Map<String, Any?> =
@@ -117,7 +118,10 @@ internal fun ItemOperation.encodeOperation(): Map<String, Any?> =
         "authorId" to authorId,
         "authorName" to authorName,
         "version" to version,
-    )
+    ) +
+        if (action == OperationAction.EDIT && scope == OperationScope.ALL && type == ItemType.TASK)
+            mapOf("seriesFields" to seriesFields.sorted())
+        else emptyMap()
 
 internal fun decodeItemOperation(doc: DocumentSnapshot) =
     ItemOperation(
@@ -149,4 +153,6 @@ internal fun decodeItemOperation(doc: DocumentSnapshot) =
         authorId = requireNotNull(doc.getString("authorId")),
         authorName = requireNotNull(doc.getString("authorName")),
         version = requireNotNull(doc.getLong("version")),
+        seriesFields =
+            (doc.get("seriesFields") as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
     )

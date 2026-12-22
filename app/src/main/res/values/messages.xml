@@ -701,4 +701,12 @@
     <string name="msg_appointment_duration_minutes">%1$s Min.</string>
     <string name="msg_appointment_duration_help">Die Endzeit folgt der gewählten Startzeit, bis du die Endzeit selbst änderst. Bestehende Termine behalten beim Öffnen ihre Uhrzeiten.</string>
     <string name="msg_appointment_duration_clipped">Die vorgeschlagene Endzeit ist auf 23:59 Uhr begrenzt, da Termine am selben Tag enden müssen.</string>
+    <string name="msg_additional_task_completion">Zusätzlich erledigt</string>
+    <string name="msg_additional_task_completion_help">Trage eine zusätzliche Erledigung ein. Der regelmäßige Zeitplan und die nächste geplante Ausführung bleiben unverändert.</string>
+    <string name="msg_additional_task_completion_past_only">Bitte einen Zeitpunkt wählen, der bereits vergangen ist.</string>
+    <string name="msg_single_task_rescheduling_help">Diese einzelne Ausführung kann vorgezogen oder nachgeholt werden, auch wenn sie bereits überfällig ist. Du kannst sie vor oder nach dem geplanten Zeitpunkt bestätigen. Der übrige Zeitplan bleibt unverändert.</string>
+    <string name="msg_task_edit_protected_help">Bestätigte Ausführungen bleiben erhalten. Korrigiere zuerst die Bestätigung, um eine Ausführung zu verschieben. Änderungen ab dieser Ausführung sind nur für zukünftige Ausführungen möglich.</string>
+    <string name="msg_please_select_task_occurrence">Bitte eine Ausführung auswählen.</string>
+    <string name="msg_edit_task_series">Aufgabenserie bearbeiten</string>
+    <string name="msg_edit_task_series_help">Änderungen gelten für alle kommenden, unbestätigten Ausführungen. Der Verlauf und Bestätigungen bleiben erhalten. Individuell verschobene Termine behalten ihr Datum und ihre Uhrzeit.</string>
 </resources>

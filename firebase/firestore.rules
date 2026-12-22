@@ -81,7 +81,11 @@ service cloud.firestore {
         && origins.join(',').matches('^' + origin + '(,' + origin + '){0,7}$')));
     }
     function validOccurrenceSnapshot(s, event) {
-      return exactFields(s, ['revision', 'date', 'time', 'id', 'originalDate', 'originalTime', 'sourceId'])
+      return s is map && s.keys().hasAll(['revision', 'date', 'time', 'id', 'originalDate', 'originalTime', 'sourceId'])
+        && s.keys().hasOnly(['revision', 'date', 'time', 'id', 'originalDate', 'originalTime', 'sourceId', 'additional'])
+        && s.get('additional', false) is bool
+        && (!s.get('additional', false) || (s.id.matches('^additional_[A-Za-z0-9_-]{1,100}$')
+          && s.revision.frequency != 'ONCE' && s.date == s.originalDate && s.time == s.originalTime))
         && validTaskSnapshot(s.revision) && s.id == event.occurrenceId && s.date == event.date
         && validTime(s.time) && date(s.originalDate) && validTime(s.originalTime) && text(s.sourceId, 100)
         && get(/databases/$(database)/documents/households/family/revisions/$(s.sourceId)).data.taskId == s.revision.taskId;
@@ -413,7 +417,12 @@ service cloud.firestore {
         let d = request.resource.data;
         let key = d.type + '_' + d.itemId;
         let control = getAfter(/databases/$(database)/documents/households/family/itemControls/$(key)).data;
-        return exactFields(d, ['type', 'itemId', 'action', 'scope', 'anchorId', 'anchorDate', 'anchorTime', 'sourceId', 'title', 'actualDate', 'actualStartAt', 'replacementStartAt', 'childId', 'recipient', 'task', 'appointment', 'restoresId', 'createdAt', 'authorId', 'authorName', 'version'])
+        let fields = ['type', 'itemId', 'action', 'scope', 'anchorId', 'anchorDate', 'anchorTime', 'sourceId', 'title', 'actualDate', 'actualStartAt', 'replacementStartAt', 'childId', 'recipient', 'task', 'appointment', 'restoresId', 'createdAt', 'authorId', 'authorName', 'version'];
+        return d.keys().hasAll(fields) && d.keys().hasOnly(fields.concat(['seriesFields']))
+          && (!('seriesFields' in d) || (d.type == 'TASK' && d.action == 'EDIT' && d.scope == 'ALL'
+            && d.seriesFields is list && d.seriesFields.size() <= 4 && d.seriesFields.toSet().size() == d.seriesFields.size()
+            && d.seriesFields.hasOnly(['title', 'notes', 'childId', 'responsibleParentId'])))
+          && (!(d.type == 'TASK' && d.action == 'EDIT' && d.scope == 'ALL') || 'seriesFields' in d)
           && d.type in ['TASK', 'APPOINTMENT'] && text(d.itemId, 100) && text(d.sourceId, 100)
           && d.action in ['EDIT', 'DELETE', 'RESTORE'] && d.scope in ['SINGLE', 'FOLLOWING', 'ALL']
           && text(d.anchorId, 300) && date(d.anchorDate) && validTime(d.anchorTime) && text(d.title, 120)
@@ -425,10 +434,9 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/households/family/revisions/$(d.sourceId)).data.taskId == d.itemId)
             || (d.type == 'APPOINTMENT' && d.childId == null && validRecipient(d.recipient, true)
               && exists(/databases/$(database)/documents/households/family/appointmentSeries/$(d.sourceId))))
-          && ((d.action == 'EDIT' && d.scope in ['SINGLE', 'FOLLOWING'] && d.restoresId == null
+          && ((d.action == 'EDIT' && (d.scope in ['SINGLE', 'FOLLOWING'] || (d.type == 'TASK' && d.scope == 'ALL')) && d.restoresId == null
               && (d.actualStartAt > request.time
-                || (d.type == 'TASK' && d.scope == 'SINGLE'
-                  && get(/databases/$(database)/documents/households/family/revisions/$(d.sourceId)).data.frequency == 'ONCE'))
+                || (d.type == 'TASK' && d.scope == 'SINGLE'))
               && ((d.type == 'TASK' && validTaskSnapshot(d.task) && d.task.taskId == d.itemId && d.appointment == null
                   && (d.scope != 'SINGLE' || (d.task.times.size() == 1 && d.replacementStartAt is timestamp)))
                 || (d.type == 'APPOINTMENT' && d.task == null && validAppointmentSnapshot(d.appointment) && d.replacementStartAt > request.time)))

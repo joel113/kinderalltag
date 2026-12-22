@@ -270,6 +270,8 @@ internal fun TaskDefinitionDialog(
     onEdit: () -> Unit,
     onPause: () -> Unit,
     onDelete: () -> Unit,
+    onAdditional: ((TaskRevision) -> Unit)? = null,
+    onEditSeries: ((TaskEditSelection) -> Unit)? = null,
 ) {
     val task = selection.task
     val formats = rememberDateTimeFormats()
@@ -281,6 +283,15 @@ internal fun TaskDefinitionDialog(
                     it.scope == OperationScope.ALL
             }
     val canManage = current && !busy && !state.fromCache && state.error == null
+    val seriesSelection = taskSeriesEditSelection(state, selection.editable, now)
+    val openOneOff =
+        ManagedTasks.openOneOffOccurrences(
+                selection.editable,
+                state.revisions,
+                state.events,
+                state.itemOperations,
+            )
+            .firstOrNull()
     val upcoming =
         if (!selection.historical && task.active)
             state.futureTaskOccurrences(task.taskId, now).firstOrNull()
@@ -288,7 +299,10 @@ internal fun TaskDefinitionDialog(
     var executionDate by
         rememberSaveable(task.taskId, selection.date) {
             mutableStateOf(
-                (selection.date ?: upcoming?.date ?: now.atZone(FAMILY_ZONE).toLocalDate())
+                (selection.date
+                        ?: openOneOff?.date
+                        ?: upcoming?.date
+                        ?: now.atZone(FAMILY_ZONE).toLocalDate())
                     .toString()
             )
         }
@@ -305,18 +319,52 @@ internal fun TaskDefinitionDialog(
             DetailActions(
                 secondary =
                     buildList {
-                        if (!selection.historical) {
+                        if (
+                            onAdditional != null &&
+                                selection.editable.frequency != Frequency.ONCE &&
+                                selection.editable.active
+                        )
                             add(
                                 DetailActionSpec(
-                                    if (selection.editable.active) text(TextKey.EDIT)
-                                    else text(TextKey.RESUME),
-                                    if (selection.editable.active) Icons.Default.Edit
-                                    else Icons.Default.PlayArrow,
-                                    canManage,
-                                    onClick = onEdit,
+                                    text(TextKey.ADDITIONAL_TASK_COMPLETION),
+                                    Icons.Default.AddTask,
+                                    current && !busy && state.error == null,
+                                    onClick = { onAdditional(selection.editable) },
                                 )
                             )
-                            if (selection.editable.active)
+                        if (
+                            selection.editable.active &&
+                                selection.editable.frequency != Frequency.ONCE &&
+                                onEditSeries != null
+                        ) {
+                            add(
+                                DetailActionSpec(
+                                    text(TextKey.EDIT_TASK_SERIES),
+                                    Icons.Default.Edit,
+                                    canManage && seriesSelection != null,
+                                    onClick = { seriesSelection?.let(onEditSeries) },
+                                )
+                            )
+                        }
+                        if (
+                            !selection.historical || selection.editable.frequency == Frequency.ONCE
+                        ) {
+                            if (
+                                selection.editable.frequency == Frequency.ONCE ||
+                                    !selection.editable.active ||
+                                    onEditSeries == null
+                            )
+                                add(
+                                    DetailActionSpec(
+                                        if (selection.editable.active) text(TextKey.EDIT)
+                                        else text(TextKey.RESUME),
+                                        if (selection.editable.active) Icons.Default.Edit
+                                        else Icons.Default.PlayArrow,
+                                        canManage,
+                                        onClick = onEdit,
+                                    )
+                                )
+                            if (!selection.historical && selection.editable.active)
                                 add(
                                     DetailActionSpec(
                                         text(TextKey.PAUSE),
@@ -362,7 +410,8 @@ internal fun TaskDefinitionDialog(
             DetailValue(
                 Icons.Default.DateRange,
                 if (task.frequency == Frequency.ONCE) text(TextKey.DATE) else text(TextKey.PERIOD),
-                if (task.frequency == Frequency.ONCE) formats.fullDate(task.start)
+                if (task.frequency == Frequency.ONCE)
+                    formats.fullDate(openOneOff?.date ?: upcoming?.date ?: task.start)
                 else
                     text(TextKey.FROM, formats.date(task.start)) +
                         (task.end?.let { text(TextKey.UNTIL_1_S, formats.date(it)) }
@@ -406,7 +455,7 @@ internal fun TaskDefinitionDialog(
                     Icon(if (completed) Icons.Default.CheckCircle else Icons.Default.Schedule, null)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "${formats.time(occurrence.time)} · ${if (completed) text(TextKey.COMPLETED_DETAILS) else text(TextKey.CONFIRM_OCCURRENCE)}",
+                        "${formats.time(occurrence.time)} · ${if (occurrence.additional) text(TextKey.ADDITIONAL_TASK_COMPLETION) else if (completed) text(TextKey.COMPLETED_DETAILS) else text(TextKey.CONFIRM_OCCURRENCE)}",
                         modifier = Modifier.weight(1f),
                     )
                     Icon(Icons.Default.ChevronRight, null)
@@ -420,19 +469,21 @@ internal fun TaskDefinitionDialog(
             DetailNotice(
                 text(TextKey.THIS_TASK_IS_PAUSED_RESUME_LETS_YOU_CHOOSE_THE_NEXT_OCCURRENCE)
             )
-        else if (selection.historical)
-            DetailNotice(
-                text(
-                    TextKey.PAST_OCCURRENCES_REMAIN_UNCHANGED_YOU_CAN_DELETE_THEM_AND_RESTORE_THEM_F
-                )
-            )
+        else if (selection.historical) DetailNotice(text(TextKey.SINGLE_TASK_RESCHEDULING_HELP))
         else
             Text(
-                text(
-                    TextKey.CHANGES_APPLY_TO_UPCOMING_UNCONFIRMED_OCCURRENCES_STARTED_OCCURRENCES_AN
-                ),
+                text(TextKey.SINGLE_TASK_RESCHEDULING_HELP),
                 style = MaterialTheme.typography.bodySmall,
             )
+        if (
+            selection.editable.active &&
+                selection.editable.frequency != Frequency.ONCE &&
+                onEditSeries != null
+        ) {
+            Text(text(TextKey.EDIT_TASK_SERIES_HELP), style = MaterialTheme.typography.bodySmall)
+            if (seriesSelection == null)
+                DetailNotice(text(TextKey.NO_UPCOMING_UNCONFIRMED_OCCURRENCE_FOUND))
+        }
         if (!current)
             DetailNotice(text(TextKey.THIS_TASK_HAS_CHANGED_PLEASE_CLOSE_AND_REOPEN_THE_OVERVIEW))
         if (state.fromCache)

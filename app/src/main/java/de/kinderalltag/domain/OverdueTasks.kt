@@ -27,7 +27,7 @@ fun overdueTaskOccurrences(
         else date.plusDays(1).atStartOfDay(FAMILY_ZONE).toInstant().minusNanos(1)
     val latestDue =
         (past + ManagedTasks.occurrences(revisions, events, operations, date))
-            .filter { it.instant <= cutoff }
+            .filter { !it.additional && it.instant <= cutoff }
             .groupBy { it.revision.taskId }
             .mapValues { (_, occurrences) ->
                 occurrences.maxWith(compareBy<Occurrence> { it.instant }.thenBy { it.id }).id

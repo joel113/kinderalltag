@@ -271,7 +271,7 @@ Local checks for these changes: all **183 JVM tests pass**, including chronology
 
 Regression tests cover opening the edit dialog with an elapsed one-off task already selected, including a previously moved task; edit eligibility and confirmation corrections; repeated moves with stable IDs and no entries left on old dates; protected completion snapshots; elapsed recurring instances; and moving a single future recurring execution into the past without changing other instances or confirmation snapshots. The Firestore emulator suite has 43 tests, including overdue ONCE/SINGLE edits and past replacement dates for individual tasks, and rejection of overdue FOLLOWING/ALL edits, invalid sources, multiple replacement slots and unauthorized writers.
 
-Phone acceptance: publish the updated rules, install the new APK on both phones, and create an unfinished one-off task whose planned time has passed. Open Aufgaben → task → Bearbeiten and press Weiter without touching the source date. Choose a past date and save; verify it disappears from the former day, appears on the selected past day on both phones, and keeps its history. Move it again to tomorrow, then back into the past. Complete it and confirm it cannot be moved; retract completion and check it can be moved again. Verify an elapsed recurring instance stays protected, future recurring edits still work, disabled Weiter looks disabled and explains why, and opening the editor during synchronization does not permit an offline save.
+Phone acceptance: publish the updated rules, install the new APK on both phones, and create an unfinished one-off task whose planned time has passed. Open Aufgaben → task → Bearbeiten and press Weiter without touching the source date. Choose a past date and save; verify it disappears from the former day, appears on the selected past day on both phones, and keeps its history. Move it again to tomorrow, then back into the past. Complete it and confirm it cannot be moved; retract completion and check it can be moved again. Verify an elapsed recurring instance can move individually while elapsed following edits stay blocked, disabled Weiter looks disabled and explains why, and opening the editor during synchronization does not permit an offline save.
 
 ## Dialog button alignment
 
@@ -285,7 +285,7 @@ Use the shared **Kinderalltag (IDE)** run configuration. Select a non-Garden the
 
 ## Recurring occurrence selection
 
-The edit/delete scope dialog now offers one selectable date-and-time card per task execution. No separate mandatory source date and time chips remain. The next/opened execution is preselected; one-off tasks show a date/time summary. Test Weiter without changing the preselection, changing to another card, Nur diese / following scopes, four-entry pagination (especially eight daily slots), three-week/month intervals, paused tasks, moved executions and end dates. Verify Weitere disables at the last page, Zurück restores earlier pages, and optional date search displays executions at or after the chosen date. Completed/elapsed executions stay protected for editing and remain available for deletion.
+The edit/delete scope dialog now offers one selectable date-and-time card per task execution. No separate mandatory source date and time chips remain. The next/opened execution is preselected; one-off tasks show a date/time summary. Test Weiter without changing the preselection, changing to another card, Nur diese / following scopes, four-entry pagination (especially eight daily slots), three-week/month intervals, paused tasks, moved executions and end dates. Verify Weitere disables at the last page, Zurück restores earlier pages, and optional date search displays executions at or after the chosen date. Completed executions stay protected until their confirmations are retracted. Elapsed unconfirmed executions can be edited individually, while following edits need a future anchor; all remain available for deletion.
 
 TaskEditingTest covers same-day pagination without skipped slots, nearby choices ahead of distant moved dates, actual dates of moved executions, finite schedule boundaries and sparse/paused schedules. TaskOccurrencePicker.kt includes standard and narrow/large-text previews; phone visual acceptance remains pending.
 
@@ -355,3 +355,76 @@ end must remain unchanged, including after rotating the phone. Reopen the dialog
 to begin a fresh editing session. Repeat with an existing appointment and an import;
 opening alone must preserve the original times. Check German/English labels, invalid
 duration input, a late-night start (no midnight wrap), and all-day appointments.
+
+## Extra recurring-task completions
+
+Publish current rules, then create a task repeating every two weeks. Note its next
+scheduled date. From the task details, record an extra completion on a day between
+scheduled occurrences, selecting the other parent. Check both phones, the day's home
+view, monthly tracker, history and statistics. The next scheduled date and the state
+of any overdue scheduled occurrence must remain unchanged.
+
+Record another extra on a scheduled day; the planned occurrence must remain
+independently confirmable. Correct one extra confirmation and check that only that
+extra disappears from the day/tracker, while its audit remains in history. Try an
+offline entry and synchronize later. Check German and English labels, parent credit,
+and that future extra completion times cannot be submitted. One-off tasks do not
+offer this action.
+
+
+## Individual recurring-task rescheduling
+
+On a biweekly task, open an overdue occurrence from Home or select its date/time in
+the task details. Choose **Bearbeiten → Nur diese Ausführung** and move it earlier,
+later, into the past and into the future. Verify the same occurrence ID appears only
+on its final destination date on both phones; neighbouring regular occurrences
+keep their original dates. Repeat a move after its previous destination has elapsed.
+
+Move one execution onto another regular execution's date/time; both must retain
+separate identities and confirmations. Confirm a future regular/moved execution in
+advance, and confirm an overdue execution later. Neither should receive its scheduled
+reminder after confirmation. A confirmed execution cannot move until its confirmation
+is corrected; history must retain the confirmation and correction.
+
+Check single/following scope switching in the occurrence picker: an elapsed anchor
+is available for single edits, but following edits still require a future anchor.
+Structural edits remain online and version-checked; appointment editing restrictions
+and extra-completion behavior are unchanged. Publish updated rules and update both
+phones before using the relaxed single-occurrence policy.
+
+
+## One-off task rescheduling access
+
+Create an unfinished one-off task and move it into the past. It must remain in the
+normal Aufgaben list, sorted before later tasks, regardless of Home's past-day
+preview setting. Open it: Bearbeiten must be available, and the execution date must
+match its actual location. Move it earlier again, then into the future; verify the
+card/details show the new date and a future destination has no stale past badge.
+Repeat from a historical calendar view and Home. Completed or deleted overdue
+one-offs should disappear from the normal list; correcting/restoring them should
+return them. With multiple one-off times, the earliest unfinished time is selected
+for editing. Verify synchronization and unchanged occurrence/history IDs on both
+phones. Ended recurring schedules must remain excluded from the normal list.
+
+
+## Overall recurring-task edits
+
+Rename a recurring task using Aufgabenserie bearbeiten. Verify the list and future
+calendar/instance details show the new name on both phones, including an older
+occurrence that was individually postponed into the future. Its date/time and any
+custom parent must survive a name-only edit. Confirmed and past instances keep their
+original snapshots. Verify an individual customization saved after the series edit
+still wins until a later series change explicitly changes that field. Test notes,
+child/parent changes, recurrence/time edits, stale editors and eight daily slots.
+Check that the action targets the next unconfirmed future instance and that one-off
+and paused tasks retain their existing Edit/Resume controls. Publish updated rules.
+
+
+## Completion parent selector visibility
+
+Open an unfinished recurring occurrence with a monthly tracker and long notes.
+The Erledigt von choices must remain visible immediately above the confirmation
+button. Select the other parent, confirm, and verify history/statistics credit that
+parent while retaining the signed-in author. Repeat for a one-off occurrence and
+an early/late confirmation. To change credit on an already-confirmed occurrence,
+correct its confirmation first, then select the parent and confirm again.

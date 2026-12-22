@@ -43,6 +43,7 @@ data class ItemOperation(
     val authorId: String = "",
     val authorName: String = text(TextKey.PARENT),
     val version: Long = 0,
+    val seriesFields: Set<String> = emptySet(),
 ) {
     val key: String
         get() = "${type.name}_$itemId"
@@ -163,7 +164,7 @@ object ManagedTasks {
         pins
             .filter { it.date == date }
             .forEach { pin ->
-                if (pin.originalDate == date && pin.id !in result) {
+                if (!pin.additional && pin.originalDate == date && pin.id !in result) {
                     val template = templates[pin.revision.taskId]
                     val origin = pin.slotOrigin()
                     val source = library.firstOrNull { it.id == origin.substringBeforeLast('|') }
@@ -199,14 +200,9 @@ object ManagedTasks {
             val draft = edit.task ?: return@forEach
             val created = Instant.ofEpochMilli(edit.createdMillis)
             if (edit.scope == OperationScope.SINGLE) {
-                val current = result[edit.anchorId]
-                if (
-                    edit.anchorId !in pinIds &&
-                        (isOneOffTaskSource(revisions, edit.itemId, edit.sourceId) ||
-                            edit.actualStartMillis > edit.createdMillis ||
-                            (edit.actualStartMillis == 0L &&
-                                (current == null || current.instant > created)))
-                ) {
+                // A single unconfirmed execution can move across the edit clock. Its original
+                // identity remains fixed, while completion snapshots stay authoritative.
+                if (edit.anchorId !in pinIds) {
                     val time = draft.times.singleOrNull() ?: return@forEach
                     val replacement =
                         Occurrence(
@@ -225,10 +221,11 @@ object ManagedTasks {
                 val relevant =
                     result.values.filter {
                         it.revision.taskId == edit.itemId &&
-                            (it.originalDate
-                                .atTime(it.originalTime)
-                                .atZone(FAMILY_ZONE)
-                                .toInstant() >= edit.anchorInstant)
+                            (edit.scope == OperationScope.ALL ||
+                                it.originalDate
+                                    .atTime(it.originalTime)
+                                    .atZone(FAMILY_ZONE)
+                                    .toInstant() >= edit.anchorInstant)
                     }
                 val protected =
                     relevant
@@ -237,7 +234,8 @@ object ManagedTasks {
                         .toSet()
                 relevant.filter { it.id !in protected }.forEach { result.remove(it.id) }
                 val mapped = remapForDate(draft, templates[draft.taskId], library)
-                if (date >= edit.anchorDate) templates[draft.taskId] = mapped
+                if (edit.scope == OperationScope.ALL || date >= edit.anchorDate)
+                    templates[draft.taskId] = mapped
                 if (mapped.isDue(date))
                     mapped.times.forEachIndexed { index, time ->
                         val origin = mapped.slotOrigins[index]
@@ -248,10 +246,11 @@ object ManagedTasks {
                         val replacement =
                             Occurrence(mapped, date, time, id, date, originalTime, edit.sourceId)
                         if (
-                            replacement.originalDate
-                                .atTime(originalTime)
-                                .atZone(FAMILY_ZONE)
-                                .toInstant() >= edit.anchorInstant &&
+                            (edit.scope == OperationScope.ALL ||
+                                replacement.originalDate
+                                    .atTime(originalTime)
+                                    .atZone(FAMILY_ZONE)
+                                    .toInstant() >= edit.anchorInstant) &&
                                 replacement.instant > created &&
                                 id !in protected &&
                                 id !in pinIds
@@ -260,6 +259,47 @@ object ManagedTasks {
                     }
             }
         }
+        // A series rename also reaches older single-instance moves, including moves whose
+        // original day precedes the series anchor. Explicit later instance edits still win.
+        val singles = edits.filter { it.scope == OperationScope.SINGLE }.associateBy { it.anchorId }
+        edits
+            .filter { it.scope == OperationScope.ALL }
+            .forEach { edit ->
+                val draft = edit.task ?: return@forEach
+                result.entries.forEach { entry ->
+                    val occurrence = entry.value
+                    val single = singles[occurrence.id]
+                    if (
+                        single != null &&
+                            edit.version > single.version &&
+                            occurrence.revision.taskId == edit.itemId &&
+                            occurrence.instant > Instant.ofEpochMilli(edit.createdMillis) &&
+                            occurrence.id !in pinIds
+                    ) {
+                        val original = occurrence.revision
+                        entry.setValue(
+                            occurrence.copy(
+                                revision =
+                                    original.copy(
+                                        title =
+                                            if ("title" in edit.seriesFields) draft.title
+                                            else original.title,
+                                        notes =
+                                            if ("notes" in edit.seriesFields) draft.notes
+                                            else original.notes,
+                                        childId =
+                                            if ("childId" in edit.seriesFields) draft.childId
+                                            else original.childId,
+                                        responsibleParentId =
+                                            if ("responsibleParentId" in edit.seriesFields)
+                                                draft.responsibleParentId
+                                            else original.responsibleParentId,
+                                    )
+                            )
+                        )
+                    }
+                }
+            }
         // A moved, completed occurrence must stay at its actual day, even if its series has since
         // changed.
         pinIds.forEach { result.remove(it) }
@@ -378,7 +418,37 @@ object ManagedTasks {
             }
             .distinct()
             .flatMap { occurrences(revisions, events, operations, it) }
-            .filter { it.revision.taskId == taskId && it.instant > now }
+            .filter { !it.additional && it.revision.taskId == taskId && it.instant > now }
+            .distinctBy { it.id }
+            .sortedWith(compareBy<Occurrence> { it.instant }.thenBy { it.id })
+    }
+
+    /** Resolve unfinished one-off slots at their actual location, including past single edits. */
+    fun openOneOffOccurrences(
+        task: TaskRevision,
+        revisions: List<TaskRevision>,
+        events: List<CareEvent>,
+        operations: List<ItemOperation>,
+    ): List<Occurrence> {
+        if (task.frequency != Frequency.ONCE || !task.active) return emptyList()
+        val dates =
+            revisions.filter { it.taskId == task.taskId }.map { it.start } +
+                operations
+                    .filter {
+                        it.type == ItemType.TASK &&
+                            it.itemId == task.taskId &&
+                            it.action == OperationAction.EDIT
+                    }
+                    .mapNotNull { it.task?.start }
+        return (dates + task.start)
+            .distinct()
+            .flatMap { occurrences(revisions, events, operations, it) }
+            .filter {
+                it.revision.taskId == task.taskId &&
+                    it.revision.frequency == Frequency.ONCE &&
+                    !it.additional &&
+                    Schedule.activeCompletions(events, it.id).isEmpty()
+            }
             .distinctBy { it.id }
             .sortedWith(compareBy<Occurrence> { it.instant }.thenBy { it.id })
     }
@@ -394,8 +464,7 @@ object ManagedTasks {
             (revisions +
                     operations
                         .filter {
-                            it.action == OperationAction.EDIT &&
-                                it.scope == OperationScope.FOLLOWING
+                            it.action == OperationAction.EDIT && it.scope != OperationScope.SINGLE
                         }
                         .mapNotNull { op ->
                             op.task?.copy(createdMillis = op.createdMillis, authorId = op.authorId)
@@ -415,8 +484,9 @@ object ManagedTasks {
                 if (includePaused && !task.active) true
                 else
                     task.active &&
-                        futureOccurrences(revisions, events, operations, task.taskId, now)
-                            .isNotEmpty()
+                        (futureOccurrences(revisions, events, operations, task.taskId, now)
+                            .isNotEmpty() ||
+                            openOneOffOccurrences(task, revisions, events, operations).isNotEmpty())
         }
     }
 

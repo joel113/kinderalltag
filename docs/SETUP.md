@@ -73,7 +73,7 @@ After changing security rules, publish the complete current `firebase/firestore.
 
 Task/appointment dates and times use native pickers, including optional end dates and multiple task times. History has a date picker too. Values are displayed using the selected app locale and the phone's 12/24-hour preference; scheduling still uses Europe/Berlin and database values remain ISO. Optional end dates can be cleared with the remove button.
 
-The home screen starts with a summary card with a plain-text date, task and elapsed-appointment counters, followed by Aufgaben and Termine. Green task and blue appointment progress bars appear beneath their counters, framed by a small sun and crescent moon; empty sections show full progress (nothing outstanding). Rounded green previous/next-day buttons navigate past or future dates, with Zurück zu heute when viewing another day. The yellow add buttons sit side by side. Appointments count as absolviert once their scheduled end has passed; this is a calendar-time summary, not attendance confirmation. **Verlauf** combines task and appointment activity, newest first. Each day has an overview with a colored rectangle per event and matching markers beside its timestamped detail rows. Task completions are green; corrections coral; task edits and appointment changes blue; new appointments yellow; cancellations burgundy. The 90-day backward navigation remains at the bottom. **Termine** starts with an introduction box whose family-life message changes whenever you return to the tab. Both **Aufgaben** and **Termine** end with a navigation card. Aufgaben shows up to 90 upcoming task definitions per page, sorted by the next actual execution date and time, with a range such as “1–90 von 125”; the arrows page by 90 tasks. Filters restart the task list at the first page. Future tasks remain visible regardless of how far away they start; ended tasks are excluded. Termine keeps consecutive 90-day periods from today, with **Ab heute anzeigen** returning to the first period. Paused tasks remain accessible through **Pausierte Aufgaben anzeigen** so they can be resumed. Calendar files can still be received through Android sharing/opening; the agenda has no file-import button or extra “Kommende Termine” heading.
+The home screen starts with a summary card with a plain-text date, task and elapsed-appointment counters, followed by Aufgaben and Termine. Green task and blue appointment progress bars appear beneath their counters, framed by a small sun and crescent moon; empty sections show full progress (nothing outstanding). Rounded green previous/next-day buttons navigate past or future dates, with Zurück zu heute when viewing another day. The yellow add buttons sit side by side. Appointments count as absolviert once their scheduled end has passed; this is a calendar-time summary, not attendance confirmation. **Verlauf** combines task and appointment activity, newest first. Each day has an overview with a colored rectangle per event and matching markers beside its timestamped detail rows. Task completions are green; corrections coral; task edits and appointment changes blue; new appointments yellow; cancellations burgundy. The 90-day backward navigation remains at the bottom. **Termine** starts with an introduction box whose family-life message changes whenever you return to the tab. Both **Aufgaben** and **Termine** end with a navigation card. Aufgaben shows up to 90 task definitions per page, including overdue unfinished one-offs, sorted by their actual execution date and time, with a range such as “1–90 von 125”; the arrows page by 90 tasks. Filters restart the task list at the first page. Future tasks remain visible regardless of how far away they start. Unfinished one-offs remain visible when overdue; ended recurring schedules are excluded. Termine keeps consecutive 90-day periods from today, with **Ab heute anzeigen** returning to the first period. Paused tasks remain accessible through **Pausierte Aufgaben anzeigen** so they can be resumed. Calendar files can still be received through Android sharing/opening; the agenda has no file-import button or extra “Kommende Termine” heading.
 
 To send an appointment, open its details and select **Diesen Termin teilen**. This shares that occurrence as an `.ics` file with title, time, location, notes, and the recipient label as a calendar category. Firebase member IDs and parent assignments are omitted. Recurring appointments are shared as the selected occurrence, not the whole series.
 
@@ -133,7 +133,7 @@ If both clients already match, check for a Google-account reauthentication promp
 - [Firestore pricing and Spark limits](https://firebase.google.com/pricing)
 - [Android alarm behavior](https://developer.android.com/develop/background-work/services/alarms)
 
-Task confirmations offer **Erledigt von** to select either parent (yourself by default). The history retains the selected parent and the signed-in person who entered the confirmation. Existing confirmations remain readable. Publish the updated `firebase/firestore.rules` before using the new app version: confirmations now include `completedById` and `completedByName`. Both progress-bar end icons are yellow.
+Task confirmations offer **Erledigt von** directly above the confirmation button to select either parent (yourself by default), including recurring occurrences with a monthly tracker. The history retains the selected parent and the signed-in person who entered the confirmation. Existing confirmations remain readable. Publish the updated `firebase/firestore.rules` before using the new app version: confirmations now include `completedById` and `completedByName`. Both progress-bar end icons are yellow.
 
 **Activity history:** Publish the updated `firebase/firestore.rules` before using this app version on both phones. The `appointmentActivity` collection is created automatically with the first appointment write; no manual initialization is required. Appointment additions, single edits, series splits and cancellations now save an immutable activity snapshot in the same transaction as the calendar change. Existing task events/revisions and appointment creation timestamps populate the feed. For older single-appointment edits only the latest saved edit can be recovered; older series cancellations have no stored action timestamp and cannot be reconstructed. App versions without activity logging should be updated on both phones.
 
@@ -239,7 +239,7 @@ Children keep their existing color choice: Garden shows the original bear, Play 
 
 ### Postponing overdue one-off tasks
 
-Publish the updated `firebase/firestore.rules` before using postponement on the phones. The rules allow an elapsed TASK anchor only for a SINGLE edit whose source revision is ONCE, with exactly one replacement time. Task replacements may be in the past; appointment replacements must still be in the future. No data migration is required. Original revisions and operation records stay immutable; completed executions stay pinned to their confirmation snapshots. Repeated postponements retain the execution ID and remove the previous date from the current overview.
+Publish the updated `firebase/firestore.rules` before using postponement on the phones. The rules allow an elapsed TASK anchor for a SINGLE edit, including a one-off or recurring source, with exactly one replacement time. Task replacements may be in the past; appointment replacements must still be in the future. No data migration is required. Original revisions and operation records stay immutable; completed executions stay pinned to their confirmation snapshots. Repeated postponements retain the execution ID and remove the previous date from the current overview.
 
 Home's future-task preview excludes task series already represented on the displayed day, including completed executions. A daily task therefore shows today's executions without also adding tomorrow's execution. Future one-offs and recurring tasks with no execution on the displayed day remain eligible, subject to the configured preview count, horizon and filters.
 
@@ -262,3 +262,58 @@ a start time updates the end time until you explicitly select an end time during
 that dialog session. Opening an existing appointment does not change its times.
 The automatic suggestion stops at 23:59 with a note if the duration does not fit;
 appointments still have to end after their start on the same day.
+
+### Extra completions for recurring tasks
+
+Open a recurring task's details and choose **Zusätzlich erledigt** / **Extra
+completion**. Record when it was done and which parent completed it. This also
+works from a scheduled occurrence's details and can credit the other parent.
+The extra completion appears on its recorded day, in the monthly tracker, history
+and statistics, and can be retracted through **Correct confirmation**.
+
+An extra completion has its own identity: it does not confirm a planned occurrence,
+clear an overdue planned occurrence or shift the next recurring date. You can also
+record an extra completion on a day with a regular occurrence. The entry supports
+the existing offline event queue and synchronizes between phones.
+
+Publish the updated `firebase/firestore.rules` before using this feature. Existing
+completion snapshots remain unchanged; new extra snapshots add an optional
+`additional: true` field. No migration or additional collection is needed.
+
+
+### Moving one recurring task occurrence
+
+Open an individual execution, then choose **Bearbeiten → Nur diese Ausführung** /
+**Edit → Only this occurrence**. Set its new date and time earlier or later, including
+when the original execution is overdue. Other executions keep their regular dates.
+You can also select a day/time in a task's details to confirm that execution before
+or after its planned time. A confirmed execution must have its confirmation corrected
+before it can move; the audit remains intact. Following/series edits still need a
+future anchor. Publish current rules and install this build on both phones.
+
+
+### Moving one-off tasks earlier or later
+
+Unfinished one-off tasks remain in **Aufgaben** even when overdue; the list sorts
+them by their actual date/time. Open the task and choose **Bearbeiten** to select a
+new date and time earlier or later. Past dates are supported. The details start on
+the unfinished execution's actual day, including after a previous move, and editing
+is also available from historical task details. Completion/history IDs remain stable.
+Completed tasks require correcting their confirmation before they can move.
+Home's configurable past-task visibility window continues to apply only to Home.
+
+
+### Editing a recurring task series
+
+Open **Aufgaben → task → Aufgabenserie bearbeiten** / **Tasks → task → Edit task
+series** to change the recurring task's name, notes, child, responsible parent or
+schedule. This opens the full editor directly and applies changes to upcoming
+unconfirmed occurrences. Completed snapshots and historical occurrences retain
+their details. Individually moved occurrences keep their dates/times, while changed
+shared fields such as the task name reach them too. Later individual edits can
+still customize an occurrence. Editing one occurrence remains available by opening
+its date/time and choosing Bearbeiten.
+
+Publish the current Firestore rules and update both phones before using series edits.
+The operation uses an immutable TASK EDIT with ALL scope and a bounded seriesFields
+mask; no historical definitions are rewritten and no migration is needed.

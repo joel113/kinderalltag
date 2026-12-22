@@ -887,3 +887,97 @@ test('dynamic children retain eight-slot completion correction and edit support'
     kind: 'RETRACT', targetId: 'dynamic-completion', date, occurrenceId, taskSnapshot: snapshot,
   })));
 });
+
+test('additional recurring completions support parent credit and immutable corrections', async () => {
+  const db = dbFor('parent-a');
+  await seedOperationSource(db);
+  const occurrenceId = 'additional_cleaning-between-weeks';
+  const snapshot = { revision: { ...taskSnapshot(), frequency: 'WEEKS', interval: 2 },
+    date: '2026-11-17', time: '12:30', id: occurrenceId,
+    originalDate: '2026-11-17', originalTime: '12:30', sourceId: 'source', additional: true };
+  const data = event('parent-a', { occurrenceId, date: snapshot.date, taskSnapshot: snapshot,
+    completedById: 'parent-b', completedByName: 'Mama' });
+  await assertSucceeds(setDoc(doc(db, `${path}/events/extra-completion`), data));
+  await assertSucceeds(getDoc(doc(dbFor('parent-b'), `${path}/events/extra-completion`)));
+  await assertFails(setDoc(doc(dbFor('stranger'), `${path}/events/extra-unauthorized`), { ...data, authorId: 'stranger' }));
+  await assertFails(updateDoc(doc(db, `${path}/events/extra-completion`), { taskSnapshot: { ...snapshot, time: '14:00' } }));
+  await assertSucceeds(setDoc(doc(dbFor('parent-b'), `${path}/events/extra-correction`), event('parent-b', {
+    occurrenceId, date: snapshot.date, kind: 'RETRACT', targetId: 'extra-completion', taskSnapshot: snapshot,
+  })));
+  for (const [index, changes] of [
+    { additional: 'true' }, { id: 'scheduled-slot' }, { originalDate: '2026-11-18' },
+    { originalTime: '13:00' }, { sourceId: 'missing' }, { unexpected: true },
+    { revision: { ...snapshot.revision, frequency: 'ONCE', interval: 1 } },
+  ].entries()) {
+    const invalid = { ...snapshot, ...changes };
+    await assertFails(setDoc(doc(db, `${path}/events/invalid-extra-${index}`), { ...data, occurrenceId: invalid.id, taskSnapshot: invalid }));
+  }
+  await assertFails(setDoc(doc(db, `${path}/events/extra-forged-parent`), { ...data, completedById: 'stranger' }));
+});
+
+test('additional snapshots with dynamic children and eight daily slots fit expression limits', async () => {
+  const db = dbFor('parent-a');
+  await initializeChildren(db);
+  await changeChild(db, 'extra-child');
+  await seedOperationSource(db);
+  const times = ['00:00', '06:00', '08:00', '10:00', '12:00', '16:00', '18:00', '23:59'];
+  const seconds = [0, 21600, 28800, 36000, 43200, 57600, 64800, 86340];
+  const snapshot = { revision: { ...taskSnapshot(), childId: 'extra-child', times,
+    slotOrigins: seconds.map(value => `source|${value}`), frequency: 'MONTHS', interval: 3, responsibleParentId: 'parent-b' },
+    date: '2026-11-17', time: '12:30', id: 'additional_eight-slots',
+    originalDate: '2026-11-17', originalTime: '12:30', sourceId: 'source', additional: true };
+  await assertSucceeds(setDoc(doc(db, `${path}/events/eight-slot-extra`), event('parent-a', {
+    occurrenceId: snapshot.id, date: snapshot.date, taskSnapshot: snapshot, completedById: 'parent-b', completedByName: 'Mama',
+  })));
+  await assertSucceeds(setDoc(doc(db, `${path}/events/eight-slot-extra-correction`), event('parent-a', {
+    occurrenceId: snapshot.id, date: snapshot.date, taskSnapshot: snapshot, kind: 'RETRACT', targetId: 'eight-slot-extra',
+  })));
+});
+
+test('overdue recurring instances can move earlier or later without permitting past following edits', async () => {
+  const db = dbFor('parent-a');
+  await seedOperationSource(db);
+  const past = Timestamp.fromMillis(1);
+  const future = Timestamp.fromMillis(Date.now() + 86400000);
+  const edit = itemOperation('parent-a', { action: 'EDIT', scope: 'SINGLE',
+    actualStartAt: past, task: { ...taskSnapshot(), frequency: 'ONCE' }, replacementStartAt: future });
+  await assertSucceeds(writeOperation(db, 'recurring-later', edit));
+  await assertSucceeds(writeOperation(db, 'recurring-earlier', { ...edit, replacementStartAt: past, version: 2 }));
+  await assertFails(writeOperation(db, 'recurring-past-following', { ...edit, scope: 'FOLLOWING', version: 3 }));
+  await assertFails(writeOperation(db, 'recurring-past-all', { ...edit, scope: 'ALL', version: 3 }));
+  await assertFails(writeOperation(db, 'recurring-missing-time', { ...edit, replacementStartAt: null, version: 3 }));
+  await assertFails(writeOperation(dbFor('stranger'), 'recurring-outsider', { ...edit, authorId: 'stranger', version: 3 }));
+  assert.equal((await getDoc(doc(db, `${path}/revisions/source`))).data().frequency, 'DAILY');
+});
+
+test('regular recurring confirmations can be recorded before or after their occurrence date', async () => {
+  const db = dbFor('parent-a');
+  await seedOperationSource(db);
+  for (const [index, date] of ['2020-01-01', '2030-01-01'].entries()) {
+    const occurrenceId = `task-1_source_${date}_28800`;
+    const snapshot = { revision: taskSnapshot(), date, time: '08:00', id: occurrenceId,
+      originalDate: date, originalTime: '08:00', sourceId: 'source' };
+    await assertSucceeds(setDoc(doc(db, `${path}/events/early-late-${index}`), event('parent-a', {
+      date, occurrenceId, taskSnapshot: snapshot, completedById: 'parent-b', completedByName: 'Mama',
+    })));
+  }
+});
+
+test('overall task edits validate their metadata mask and remain member-only future edits', async () => {
+  const db = dbFor('parent-a');
+  await seedOperationSource(db);
+  const data = itemOperation('parent-a', { action: 'EDIT', scope: 'ALL', actualStartAt: Timestamp.fromMillis(Date.now() + 86400000),
+    task: { ...taskSnapshot(), title: 'Renamed' }, seriesFields: ['title'] });
+  await assertSucceeds(writeOperation(db, 'overall-rename', data));
+  for (const [index, extra] of [{ seriesFields: ['arbitrary'] }, { seriesFields: ['title', 'title'] },
+    { seriesFields: 'title' }, { actualStartAt: Timestamp.fromMillis(1) }, { scope: 'SINGLE' }, { action: 'DELETE', task: null }].entries()) {
+    await assertFails(writeOperation(db, `invalid-overall-${index}`, { ...data, version: 2, ...extra }));
+  }
+  await assertFails(writeOperation(dbFor('stranger'), 'unauthorized-overall', { ...data, authorId: 'stranger', version: 2 }));
+  const times = ['00:00', '06:00', '08:00', '10:00', '12:00', '16:00', '18:00', '23:59'];
+  const seconds = [0, 21600, 28800, 36000, 43200, 57600, 64800, 86340];
+  await assertSucceeds(writeOperation(db, 'overall-eight-slots', { ...data, version: 2,
+    seriesFields: ['title', 'notes', 'childId', 'responsibleParentId'],
+    task: { ...data.task, times, slotOrigins: seconds.map(value => `source|${value}`), responsibleParentId: 'parent-b' } }));
+  assert.equal((await getDoc(doc(db, `${path}/revisions/source`))).data().title, 'Testaufgabe');
+});

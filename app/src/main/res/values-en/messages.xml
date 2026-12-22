@@ -701,4 +701,12 @@
     <string name="msg_appointment_duration_minutes">%1$s min</string>
     <string name="msg_appointment_duration_help">The end time follows your selected start time until you edit the end time yourself. Existing appointments keep their times when opened.</string>
     <string name="msg_appointment_duration_clipped">The suggested end time is limited to 23:59 because appointments must end on the same day.</string>
+    <string name="msg_additional_task_completion">Extra completion</string>
+    <string name="msg_additional_task_completion_help">Record an extra completion. The recurring schedule and the next planned occurrence stay unchanged.</string>
+    <string name="msg_additional_task_completion_past_only">Please choose a time that has already passed.</string>
+    <string name="msg_single_task_rescheduling_help">This individual occurrence can be moved earlier or later, including when overdue. You can confirm it before or after its planned time. The remaining schedule stays unchanged.</string>
+    <string name="msg_task_edit_protected_help">Confirmed occurrences are preserved. Retract the confirmation before moving an occurrence. Changes to this and following occurrences are only available for future occurrences.</string>
+    <string name="msg_please_select_task_occurrence">Please select an occurrence.</string>
+    <string name="msg_edit_task_series">Edit task series</string>
+    <string name="msg_edit_task_series_help">Changes apply to all upcoming, unconfirmed occurrences. History and confirmations are preserved. Individually moved occurrences keep their date and time.</string>
 </resources>

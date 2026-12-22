@@ -103,7 +103,12 @@ fun activityHistory(
             HistoryEntry(
                 "task-event:${event.id}",
                 if (event.clientMillis > 0) event.clientMillis else event.serverMillis ?: 0,
-                if (event.kind == EventKind.COMPLETE) text(TextKey.TASK_COMPLETED)
+                if (event.kind == EventKind.COMPLETE)
+                    text(
+                        if (event.taskSnapshot?.additional == true)
+                            TextKey.ADDITIONAL_TASK_COMPLETION
+                        else TextKey.TASK_COMPLETED
+                    )
                 else text(TextKey.CONFIRMATION_RETRACTED),
                 task?.title ?: text(TextKey.TASK),
                 event.authorId,

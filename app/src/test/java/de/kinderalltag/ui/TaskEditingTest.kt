@@ -91,7 +91,7 @@ class TaskEditingTest {
             initialTaskActionOccurrence(ItemActionTarget(false, definition = overdue), state, now)
         assertNotNull(selected)
         assertEquals(overdue.start, selected!!.date)
-        assertNull(taskEditBlockReason(selected, state.revisions, state.events, now))
+        assertNull(taskEditBlockReason(selected, state.events, now))
     }
 
     @Test
@@ -107,30 +107,24 @@ class TaskEditingTest {
             initialTaskActionOccurrence(ItemActionTarget(false, definition = overdue), state, now)!!
         assertEquals(original.id, selected.id)
         assertEquals(moved.start, selected.date)
-        assertNull(taskEditBlockReason(selected, state.revisions, state.events, now))
+        assertNull(taskEditBlockReason(selected, state.events, now))
     }
 
     @Test
-    fun overdueOneOffCanProceedButAnElapsedRecurringInstanceCannot() {
-        assertNull(taskEditBlockReason(occurrence, listOf(task), emptyList(), now))
+    fun elapsedRecurringOccurrencesCanMoveIndividuallyButCannotAnchorAFollowingEdit() {
+        assertNull(taskEditBlockReason(occurrence, emptyList(), now))
         val recurring = task.copy(frequency = Frequency.DAILY)
-        assertNotNull(
-            taskEditBlockReason(
-                Occurrence(recurring, day, occurrence.time),
-                listOf(recurring),
-                emptyList(),
-                now,
-            )
-        )
-        // A single override of a recurring task has ONCE frequency, but retains its recurring
-        // source.
-        assertNotNull(taskEditBlockReason(occurrence, listOf(recurring), emptyList(), now))
+        val elapsed = Occurrence(recurring, day, occurrence.time)
+        assertNull(taskEditBlockReason(elapsed, emptyList(), now))
+        assertNotNull(taskEditBlockReason(elapsed, emptyList(), now, OperationScope.FOLLOWING))
+        // A moved recurring execution uses ONCE in its snapshot, but remains individually editable.
+        assertNull(taskEditBlockReason(occurrence, emptyList(), now))
         assertNull(
             taskEditBlockReason(
                 Occurrence(recurring, day.plusDays(1), occurrence.time),
-                listOf(recurring),
                 emptyList(),
                 now,
+                OperationScope.FOLLOWING,
             )
         )
     }
@@ -147,12 +141,50 @@ class TaskEditingTest {
                 "Papa",
                 now.toEpochMilli(),
             )
-        assertNotNull(taskEditBlockReason(occurrence, listOf(task), listOf(completion), now))
+        assertNotNull(taskEditBlockReason(occurrence, listOf(completion), now))
         val correction =
             completion.copy(id = "undo", kind = EventKind.RETRACT, targetId = completion.id)
-        assertNull(
-            taskEditBlockReason(occurrence, listOf(task), listOf(completion, correction), now)
-        )
-        assertNotNull(taskEditBlockReason(null, listOf(task), emptyList(), now))
+        assertNull(taskEditBlockReason(occurrence, listOf(completion, correction), now))
+        assertNotNull(taskEditBlockReason(null, emptyList(), now))
+    }
+
+    @Test
+    fun oneOffEditorSelectsTheEarliestUnfinishedSlotEvenWhenALaterSlotIsStillInTheFuture() {
+        val multiple = task.copy(times = listOf(LocalTime.of(8, 0), LocalTime.of(18, 0)))
+        val state = FamilyState(revisions = listOf(multiple), fromCache = false, loaded = true)
+        val selected =
+            initialTaskActionOccurrence(
+                ItemActionTarget(false, definition = multiple),
+                state,
+                now,
+            )!!
+        assertEquals(LocalTime.of(8, 0), selected.time)
+        assertNull(taskEditBlockReason(selected, emptyList(), now))
+    }
+
+    @Test
+    fun seriesEditorTargetsTheNextUnconfirmedOccurrenceAndUsesWholeTaskScope() {
+        val recurring =
+            task.copy(
+                frequency = Frequency.DAILY,
+                times = listOf(LocalTime.of(18, 0), LocalTime.of(19, 0)),
+            )
+        val first = Occurrence(recurring, day, LocalTime.of(18, 0))
+        val done =
+            CareEvent(
+                "done",
+                first.id,
+                day,
+                EventKind.COMPLETE,
+                "p",
+                "Parent",
+                now.toEpochMilli(),
+                taskSnapshot = first,
+            )
+        val state = FamilyState(revisions = listOf(recurring), events = listOf(done))
+        val selection = taskSeriesEditSelection(state, recurring, now)!!
+        assertEquals(OperationScope.ALL, selection.scope)
+        assertEquals(LocalTime.of(19, 0), selection.occurrence.time)
+        assertNull(taskSeriesEditSelection(state, task, now))
     }
 }

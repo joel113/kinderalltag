@@ -6,6 +6,18 @@ import de.kinderalltag.text.*
 internal val TextKey.resourceId: Int
     get() =
         when (this) {
+            TextKey.EDIT_TASK_SERIES -> R.string.msg_edit_task_series
+            TextKey.EDIT_TASK_SERIES_HELP -> R.string.msg_edit_task_series_help
+
+            TextKey.SINGLE_TASK_RESCHEDULING_HELP -> R.string.msg_single_task_rescheduling_help
+            TextKey.TASK_EDIT_PROTECTED_HELP -> R.string.msg_task_edit_protected_help
+            TextKey.PLEASE_SELECT_TASK_OCCURRENCE -> R.string.msg_please_select_task_occurrence
+
+            TextKey.ADDITIONAL_TASK_COMPLETION -> R.string.msg_additional_task_completion
+            TextKey.ADDITIONAL_TASK_COMPLETION_HELP -> R.string.msg_additional_task_completion_help
+            TextKey.ADDITIONAL_TASK_COMPLETION_PAST_ONLY ->
+                R.string.msg_additional_task_completion_past_only
+
             TextKey.DEFAULT_APPOINTMENT_DURATION -> R.string.msg_default_appointment_duration
             TextKey.APPOINTMENT_DURATION_RANGE -> R.string.msg_appointment_duration_range
             TextKey.APPOINTMENT_DURATION_MINUTES -> R.string.msg_appointment_duration_minutes

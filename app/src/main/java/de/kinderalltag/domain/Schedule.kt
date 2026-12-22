@@ -168,6 +168,7 @@ data class Occurrence(
     val originalDate: LocalDate = date,
     val originalTime: LocalTime = time,
     val sourceRevisionId: String = revision.id,
+    val additional: Boolean = false,
 ) {
     val id: String
         get() = stableId ?: "${revision.taskId}_${revision.id}_${date}_${time.toSecondOfDay()}"
