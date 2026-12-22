@@ -39,6 +39,13 @@ Without `app/google-services.json`, the app builds into a setup screen. With con
 
 For release signing and manual installation, see [SETUP.md](docs/SETUP.md). For storage and concurrency decisions, see [ARCHITECTURE.md](docs/ARCHITECTURE.md). For acceptance checks, see [TESTING.md](docs/TESTING.md).
 
+## App reviews
+
+- [Google Play launch and monetization](docs/PLAY_STORE_READINESS.md) covers launch blockers, release checks, household pricing and the proposed rollout.
+- [Layout and UI](docs/UI_REVIEW.md) covers calendar readability, navigation, responsive layouts and accessibility.
+- [Performance](docs/PERFORMANCE.md) covers scheduling benchmarks and optimization priorities.
+- [Security](docs/SECURITY.md) covers access controls, privacy risks and recommended checks.
+
 ## Backend tests
 
 Install Node 20+ and JDK 21, then:
