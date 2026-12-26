@@ -12,7 +12,7 @@ enum class TextKey(val resourceName: String, val german: String) {
     ),
     TASK_EDIT_PROTECTED_HELP(
         "msg_task_edit_protected_help",
-        "Bestätigte Ausführungen bleiben erhalten. Korrigiere zuerst die Bestätigung, um eine Ausführung zu verschieben. Änderungen ab dieser Ausführung sind nur für zukünftige Ausführungen möglich.",
+        "Änderungen an mehreren Ausführungen sind ab einer kommenden, unbestätigten Ausführung möglich.",
     ),
     PLEASE_SELECT_TASK_OCCURRENCE(
         "msg_please_select_task_occurrence",
@@ -232,7 +232,7 @@ enum class TextKey(val resourceName: String, val german: String) {
     EDIT("msg_edit", "Bearbeiten"),
     APPOINTMENTS_THAT_HAVE_STARTED_REMAIN_UNCHANGED(
         "msg_appointments_that_have_started_remain_unchanged",
-        "Begonnene Termine bleiben unverändert.",
+        "Dieser Termin hat bereits begonnen und kann einzeln bearbeitet werden.",
     ),
     KEEP_THE_LITTLE_TASKS_IN_SIGHT_AND_YOUR_MIND_FREE_FOR_BIG_MOMENTS_A_FIRS(
         "msg_keep_the_little_tasks_in_sight_and_your_mind_free_for_big_moments_a_firs",
@@ -464,7 +464,7 @@ enum class TextKey(val resourceName: String, val german: String) {
     ),
     THIS_OCCURRENCE_S_SCHEDULED_TIME_IS_ALREADY_IN_THE_PAST_ONLY_UPCOMING_RE(
         "msg_this_occurrence_s_scheduled_time_is_already_in_the_past_only_upcoming_re",
-        "Die geplante Uhrzeit dieser Ausführung liegt bereits in der Vergangenheit. Aktuell lassen sich nur kommende Ausführungen bearbeiten.",
+        "Diese Ausführung hat bereits begonnen. Wähle „Nur diese Ausführung“ oder eine kommende Ausführung.",
     ),
     THE_SHARED_CALENDAR_FILE_COULD_NOT_BE_OPENED(
         "msg_the_shared_calendar_file_could_not_be_opened",
@@ -488,7 +488,7 @@ enum class TextKey(val resourceName: String, val german: String) {
     ),
     THIS_OCCURRENCE_IS_ALREADY_CONFIRMED_AND_REMAINS_UNCHANGED_PLEASE_SELECT(
         "msg_this_occurrence_is_already_confirmed_and_remains_unchanged_please_select",
-        "Diese Ausführung wurde bereits bestätigt und bleibt unverändert. Bitte eine unbestätigte Ausführung wählen.",
+        "Diese Ausführung wurde bereits bestätigt. Wähle „Nur diese Ausführung“ oder eine unbestätigte Ausführung.",
     ),
     THIS_OCCURRENCE_HAS_CHANGED_BEEN_DELETED_OR_MOVED_PLEASE_CLOSE_AND_REOPE(
         "msg_this_occurrence_has_changed_been_deleted_or_moved_please_close_and_reope",
@@ -546,10 +546,6 @@ enum class TextKey(val resourceName: String, val german: String) {
     THIS_ENTRY_HAS_CHANGED_PLEASE_CLOSE_AND_REOPEN_IT_2192A4(
         "msg_this_entry_has_changed_please_close_and_reopen_it_2192a4",
         "Dieser Eintrag wurde geändert. Bitte schließen und neu öffnen.",
-    ),
-    THIS_APPOINTMENT_HAS_ALREADY_STARTED_EDITING_IS_NO_LONGER_POSSIBLE_DELET(
-        "msg_this_appointment_has_already_started_editing_is_no_longer_possible_delet",
-        "Dieser Termin hat bereits begonnen. Bearbeiten ist nicht mehr möglich; Löschen bleibt verfügbar.",
     ),
     THIS_APPOINTMENT_IS_CANCELLED(
         "msg_this_appointment_is_cancelled",

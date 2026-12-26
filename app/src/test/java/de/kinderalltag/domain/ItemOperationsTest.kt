@@ -806,16 +806,66 @@ class ItemOperationsTest {
     }
 
     @Test
-    fun cannotApplySingleEditToAlreadyStartedSourceEvenIfReplacementIsFuture() {
+    fun startedAppointmentCanMoveToAnotherPastDayAndThenToTheFuture() {
         val anchor = appointment(day)
+        val pastDay = day.minusDays(1)
         val edit =
             appointmentEdit(
                 OperationScope.SINGLE,
                 anchor,
-                AppointmentSeries("future", anchor.details.copy(date = day.plusDays(1))),
+                AppointmentSeries(
+                    "past",
+                    anchor.details.copy(title = "Corrected visit", date = pastDay),
+                ),
             )
-        assertEquals("Original visit", appointments(day, listOf(edit)).single().details.title)
-        assertEquals(1, appointments(day.plusDays(1), listOf(edit)).size)
+        assertTrue(appointments(day, listOf(edit)).isEmpty())
+        val moved = appointments(pastDay, listOf(edit)).single { it.id == anchor.id }
+        assertEquals("Corrected visit", moved.details.title)
+        assertEquals(anchor.originalDate, moved.originalDate)
+        val futureDay = day.plusDays(1)
+        val next =
+            appointmentEdit(
+                    OperationScope.SINGLE,
+                    moved,
+                    AppointmentSeries("future", moved.details.copy(date = futureDay)),
+                    id = "second-edit",
+                )
+                .copy(version = 2)
+        assertEquals(1, appointments(pastDay, listOf(edit, next)).size)
+        assertEquals(
+            futureDay,
+            appointments(futureDay, listOf(edit, next)).single { it.id == anchor.id }.details.date,
+        )
+    }
+
+    @Test
+    fun individualEditOfConfirmedTaskMovesItWithoutChangingTheConfirmation() {
+        val anchor = original(hour = 8)
+        val completion = complete(anchor)
+        val date = day.minusDays(1)
+        val edit =
+            editTask(
+                    scope = OperationScope.SINGLE,
+                    anchor = anchor,
+                    draft =
+                        task.copy(
+                            id = "corrected",
+                            title = "Corrected task",
+                            frequency = Frequency.ONCE,
+                            start = date,
+                            times = listOf(LocalTime.of(9, 0)),
+                        ),
+                )
+                .copy(editsConfirmedTask = true)
+        val events = listOf(completion)
+        assertFalse(tasks(day, listOf(edit), events).any { it.id == anchor.id })
+        val moved = tasks(date, listOf(edit, editTask()), events).single { it.id == anchor.id }
+        assertEquals("Corrected task", moved.revision.title)
+        assertEquals(LocalTime.of(9, 0), moved.time)
+        assertEquals(anchor.originalDate, moved.originalDate)
+        val active = Schedule.activeCompletions(events, moved.id).single()
+        assertEquals(day, active.date)
+        assertEquals(anchor, active.taskSnapshot)
     }
 
     @Test

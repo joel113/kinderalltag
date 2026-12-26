@@ -42,7 +42,8 @@ internal fun taskEditBlockReason(
 ): String? =
     when {
         occurrence == null -> text(TextKey.PLEASE_SELECT_TASK_OCCURRENCE)
-        Schedule.activeCompletions(events, occurrence.id).isNotEmpty() ->
+        scope != OperationScope.SINGLE &&
+            Schedule.activeCompletions(events, occurrence.id).isNotEmpty() ->
             text(TextKey.THIS_OCCURRENCE_IS_ALREADY_CONFIRMED_AND_REMAINS_UNCHANGED_PLEASE_SELECT)
         occurrence.instant <= now && scope != OperationScope.SINGLE ->
             text(TextKey.THIS_OCCURRENCE_S_SCHEDULED_TIME_IS_ALREADY_IN_THE_PAST_ONLY_UPCOMING_RE)

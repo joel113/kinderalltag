@@ -355,6 +355,20 @@ test('overdue one-off tasks can move to past dates but only as a single edit', a
   assert.equal((await getDoc(doc(db, `${path}/revisions/source`))).data().frequency, 'ONCE');
 });
 
+test('confirmed task corrections are accepted only for single edits', async () => {
+  const db = dbFor('parent-a');
+  await seedOperationSource(db);
+  const future = Timestamp.fromMillis(Date.now() + 86400000);
+  const edit = itemOperation('parent-a', {
+    action: 'EDIT', scope: 'SINGLE', task: taskSnapshot(), replacementStartAt: Timestamp.fromMillis(1),
+    editsConfirmedTask: true,
+  });
+  await assertSucceeds(writeOperation(db, 'confirmed-task-edit', edit));
+  await assertFails(writeOperation(db, 'confirmed-following-edit', {
+    ...edit, scope: 'FOLLOWING', actualStartAt: future, replacementStartAt: future, version: 2,
+  }));
+});
+
 test('past appointment instances and whole series can be hidden and restored without modifying their records', async () => {
   const db = dbFor('parent-a');
   const source = appointment('parent-a');
@@ -767,6 +781,27 @@ async function initializeChildren(db) {
   await setDoc(registryRef(db), data);
   return data;
 }
+test('individual appointments can be edited after they start and moved into the past', async () => {
+  const db = dbFor('parent-a');
+  const source = appointment('parent-a');
+  await setDoc(doc(db, `${path}/appointmentSeries/series`), source);
+  const snapshot = { id: 'draft', details: source.details, repeat: 'ONCE', interval: 1, until: null, fromDate: source.fromDate };
+  const future = Timestamp.fromMillis(Date.now() + 86400000);
+  const edit = itemOperation('parent-a', {
+    type: 'APPOINTMENT', itemId: 'series', sourceId: 'series', anchorId: 'appointment_series_2026-11-16',
+    childId: null, recipient: 'BOTH_CHILDREN', action: 'EDIT', scope: 'SINGLE',
+    appointment: snapshot, replacementStartAt: Timestamp.fromMillis(1),
+  });
+  await assertSucceeds(writeOperation(db, 'elapsed-appointment-edit', edit));
+  await assertFails(writeOperation(db, 'elapsed-following-edit', {
+    ...edit, scope: 'FOLLOWING', replacementStartAt: future, version: 2,
+  }));
+  await assertFails(writeOperation(db, 'missing-appointment-replacement', {
+    ...edit, replacementStartAt: null, version: 2,
+  }));
+  await assertSucceeds(writeOperation(db, 'elapsed-appointment-move', { ...edit, replacementStartAt: future, version: 2 }));
+});
+
 async function changeChild(db, id, extra = {}, registrySeed = null) {
   const registry = registrySeed ?? (await getDoc(registryRef(db))).data();
   const old = await getDoc(doc(db, `${path}/children/${id}`));

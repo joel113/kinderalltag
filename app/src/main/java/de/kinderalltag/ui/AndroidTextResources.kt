@@ -330,9 +330,6 @@ internal val TextKey.resourceId: Int
                 R.string.msg_this_entry_was_deleted_please_restore_it_from_trash_first
             TextKey.THIS_ENTRY_HAS_CHANGED_PLEASE_CLOSE_AND_REOPEN_IT_2192A4 ->
                 R.string.msg_this_entry_has_changed_please_close_and_reopen_it_2192a4
-            TextKey.THIS_APPOINTMENT_HAS_ALREADY_STARTED_EDITING_IS_NO_LONGER_POSSIBLE_DELET ->
-                R.string
-                    .msg_this_appointment_has_already_started_editing_is_no_longer_possible_delet
             TextKey.THIS_APPOINTMENT_IS_CANCELLED -> R.string.msg_this_appointment_is_cancelled
             TextKey.THIS_APPOINTMENT_HAS_CHANGED_OR_BEEN_CANCELLED ->
                 R.string.msg_this_appointment_has_changed_or_been_cancelled

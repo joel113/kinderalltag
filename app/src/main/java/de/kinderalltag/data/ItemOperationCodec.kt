@@ -119,9 +119,10 @@ internal fun ItemOperation.encodeOperation(): Map<String, Any?> =
         "authorName" to authorName,
         "version" to version,
     ) +
-        if (action == OperationAction.EDIT && scope == OperationScope.ALL && type == ItemType.TASK)
+        (if (action == OperationAction.EDIT && scope == OperationScope.ALL && type == ItemType.TASK)
             mapOf("seriesFields" to seriesFields.sorted())
-        else emptyMap()
+        else emptyMap()) +
+        if (editsConfirmedTask) mapOf("editsConfirmedTask" to true) else emptyMap()
 
 internal fun decodeItemOperation(doc: DocumentSnapshot) =
     ItemOperation(
@@ -153,6 +154,7 @@ internal fun decodeItemOperation(doc: DocumentSnapshot) =
         authorId = requireNotNull(doc.getString("authorId")),
         authorName = requireNotNull(doc.getString("authorName")),
         version = requireNotNull(doc.getLong("version")),
+        editsConfirmedTask = doc.getBoolean("editsConfirmedTask") == true,
         seriesFields =
             (doc.get("seriesFields") as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
     )

@@ -70,7 +70,7 @@
     <string name="msg_show_occurrences_from">"Show occurrences from"</string>
     <string name="msg_farm">"Farm"</string>
     <string name="msg_edit">"Edit"</string>
-    <string name="msg_appointments_that_have_started_remain_unchanged">"Appointments that have started remain unchanged."</string>
+    <string name="msg_appointments_that_have_started_remain_unchanged">"This appointment has already started and can be edited individually."</string>
     <string name="msg_keep_the_little_tasks_in_sight_and_your_mind_free_for_big_moments_a_firs">"Keep the little tasks in sight and your mind free for big moments: a first word, a proud grin, and a warm hug."</string>
     <string name="msg_keep_your_appointments_in_sight_and_your_mind_free_for_life_s_lovely_thi">"Keep your appointments in sight and your mind free for life\'s lovely things: little discoveries, big hugs, and shared adventures."</string>
     <string name="msg_keeping_the_date_and_interval_preserves_the_original_rhythm">"Keeping the date and interval preserves the original rhythm."</string>
@@ -143,13 +143,13 @@
     <string name="msg_the_list_has_changed_please_try_moving_the_item_again">"The list has changed. Please try moving the item again."</string>
     <string name="msg_the_order_changed_on_the_other_device_please_try_moving_the_item_again">"The order changed on the other device. Please try moving the item again."</string>
     <string name="msg_the_series_will_use_europe_berlin_please_check_the_time_and_daylight_sav">"The series will use Europe/Berlin. Please check the time and daylight-saving transitions."</string>
-    <string name="msg_this_occurrence_s_scheduled_time_is_already_in_the_past_only_upcoming_re">"This occurrence\'s scheduled time is already in the past. Only upcoming recurring occurrences can currently be edited."</string>
+    <string name="msg_this_occurrence_s_scheduled_time_is_already_in_the_past_only_upcoming_re">"This occurrence has already started. Select “Only this occurrence” or pick an upcoming occurrence."</string>
     <string name="msg_the_shared_calendar_file_could_not_be_opened">"The shared calendar file could not be opened."</string>
     <string name="msg_the_little_errands_go_here_leave_room_in_your_mind_for_a_family_adventur">"The little errands go here. Leave room in your mind for a family adventure."</string>
     <string name="msg_the_best_gift_ideas_start_with_a_thought_about_someone_you_love">"The best gift ideas start with a thought about someone you love."</string>
     <string name="msg_this_task_is_paused_resume_lets_you_choose_the_next_occurrence">"This task is paused. Resume lets you choose the next occurrence."</string>
     <string name="msg_this_task_has_changed_please_close_and_reopen_the_overview">"This task has changed. Please close and reopen the overview."</string>
-    <string name="msg_this_occurrence_is_already_confirmed_and_remains_unchanged_please_select">"This occurrence is already confirmed and remains unchanged. Please select an unconfirmed occurrence."</string>
+    <string name="msg_this_occurrence_is_already_confirmed_and_remains_unchanged_please_select">"This occurrence is already confirmed. Select “Only this occurrence” or pick an unconfirmed occurrence."</string>
     <string name="msg_this_occurrence_has_changed_been_deleted_or_moved_please_close_and_reope">"This occurrence has changed, been deleted, or moved. Please close and reopen the overview."</string>
     <string name="msg_these_settings_apply_to_this_phone_android_may_delay_delivery">"These settings apply to this phone. Android may delay delivery."</string>
     <string name="msg_these_labels_apply_to_all_new_shopping_items_up_to_6">"These labels apply to all new shopping items, up to 6."</string>
@@ -165,7 +165,6 @@
     <string name="msg_this_entry_has_already_been_restored">"This entry has already been restored."</string>
     <string name="msg_this_entry_was_deleted_please_restore_it_from_trash_first">"This entry was deleted. Please restore it from Trash first."</string>
     <string name="msg_this_entry_has_changed_please_close_and_reopen_it_2192a4">"This entry has changed. Please close and reopen it."</string>
-    <string name="msg_this_appointment_has_already_started_editing_is_no_longer_possible_delet">"This appointment has already started. Editing is no longer possible; deletion remains available."</string>
     <string name="msg_this_appointment_is_cancelled">"This appointment is cancelled."</string>
     <string name="msg_this_appointment_has_changed_or_been_cancelled">"This appointment has changed or been cancelled."</string>
     <string name="msg_this_appointment_has_changed_been_deleted_or_moved_please_close_and_reop">"This appointment has changed, been deleted, or moved. Please close and reopen the overview."</string>
@@ -705,7 +704,7 @@
     <string name="msg_additional_task_completion_help">Record an extra completion. The recurring schedule and the next planned occurrence stay unchanged.</string>
     <string name="msg_additional_task_completion_past_only">Please choose a time that has already passed.</string>
     <string name="msg_single_task_rescheduling_help">This individual occurrence can be moved earlier or later, including when overdue. You can confirm it before or after its planned time. The remaining schedule stays unchanged.</string>
-    <string name="msg_task_edit_protected_help">Confirmed occurrences are preserved. Retract the confirmation before moving an occurrence. Changes to this and following occurrences are only available for future occurrences.</string>
+    <string name="msg_task_edit_protected_help">Changes to multiple occurrences must start from an upcoming, unconfirmed occurrence.</string>
     <string name="msg_please_select_task_occurrence">Please select an occurrence.</string>
     <string name="msg_edit_task_series">Edit task series</string>
     <string name="msg_edit_task_series_help">Changes apply to all upcoming, unconfirmed occurrences. History and confirmations are preserved. Individually moved occurrences keep their date and time.</string>

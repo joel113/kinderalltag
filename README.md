@@ -27,7 +27,7 @@ Without `app/google-services.json`, the app builds into a setup screen. With con
 - One-off, selected-weekday and multiple-time tasks, plus repeats every N days, weeks or months.
 - History by date and child, including late acknowledgements and corrections.
 - Offline acknowledgements with visible pending synchronization.
-- Immediate edits to upcoming occurrences, retaining started and confirmed instances.
+- Immediate series edits for upcoming occurrences. Individual tasks and appointments can be edited after they start, with task confirmation history preserved.
 - Recoverable deletion of one occurrence, following occurrences, or a whole series via Papierkorb.
 - One-off and recurring appointments, including single-occurrence changes and cancellations.
 - Responsibility for one parent or both, with a “Nur meine” filter and matching reminders.

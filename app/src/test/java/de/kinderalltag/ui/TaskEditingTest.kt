@@ -130,7 +130,7 @@ class TaskEditingTest {
     }
 
     @Test
-    fun confirmedOneOffStaysProtectedUntilItsConfirmationIsRetracted() {
+    fun confirmedOccurrenceCanBeEditedIndividuallyButCannotAnchorASeriesEdit() {
         val completion =
             CareEvent(
                 "done",
@@ -141,7 +141,10 @@ class TaskEditingTest {
                 "Papa",
                 now.toEpochMilli(),
             )
-        assertNotNull(taskEditBlockReason(occurrence, listOf(completion), now))
+        assertNull(taskEditBlockReason(occurrence, listOf(completion), now))
+        assertNotNull(
+            taskEditBlockReason(occurrence, listOf(completion), now, OperationScope.FOLLOWING)
+        )
         val correction =
             completion.copy(id = "undo", kind = EventKind.RETRACT, targetId = completion.id)
         assertNull(taskEditBlockReason(occurrence, listOf(completion, correction), now))

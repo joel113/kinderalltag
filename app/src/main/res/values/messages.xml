@@ -70,7 +70,7 @@
     <string name="msg_show_occurrences_from">"Ausführungen anzeigen ab"</string>
     <string name="msg_farm">"Bauernhof"</string>
     <string name="msg_edit">"Bearbeiten"</string>
-    <string name="msg_appointments_that_have_started_remain_unchanged">"Begonnene Termine bleiben unverändert."</string>
+    <string name="msg_appointments_that_have_started_remain_unchanged">"Dieser Termin hat bereits begonnen und kann einzeln bearbeitet werden."</string>
     <string name="msg_keep_the_little_tasks_in_sight_and_your_mind_free_for_big_moments_a_firs">"Behalte die kleinen Aufgaben im Blick und den Kopf frei für große Momente: das erste Wort, ein stolzes Grinsen und eine feste Umarmung."</string>
     <string name="msg_keep_your_appointments_in_sight_and_your_mind_free_for_life_s_lovely_thi">"Behalte eure Termine im Blick und den Kopf frei für die schönen Dinge des Lebens: kleine Entdeckungen, große Umarmungen und gemeinsame Abenteuer."</string>
     <string name="msg_keeping_the_date_and_interval_preserves_the_original_rhythm">"Bei unverändertem Datum und Intervall bleibt der ursprüngliche Rhythmus erhalten."</string>
@@ -143,13 +143,13 @@
     <string name="msg_the_list_has_changed_please_try_moving_the_item_again">"Die Liste wurde inzwischen geändert. Bitte erneut verschieben."</string>
     <string name="msg_the_order_changed_on_the_other_device_please_try_moving_the_item_again">"Die Reihenfolge wurde auf dem anderen Gerät geändert. Bitte erneut verschieben."</string>
     <string name="msg_the_series_will_use_europe_berlin_please_check_the_time_and_daylight_sav">"Die Serie wird in Europe/Berlin übernommen. Bitte Uhrzeit und Sommerzeitwechsel prüfen."</string>
-    <string name="msg_this_occurrence_s_scheduled_time_is_already_in_the_past_only_upcoming_re">"Die geplante Uhrzeit dieser Ausführung liegt bereits in der Vergangenheit. Aktuell lassen sich nur kommende Ausführungen bearbeiten."</string>
+    <string name="msg_this_occurrence_s_scheduled_time_is_already_in_the_past_only_upcoming_re">"Diese Ausführung hat bereits begonnen. Wähle „Nur diese Ausführung“ oder eine kommende Ausführung."</string>
     <string name="msg_the_shared_calendar_file_could_not_be_opened">"Die geteilte Kalenderdatei konnte nicht geöffnet werden."</string>
     <string name="msg_the_little_errands_go_here_leave_room_in_your_mind_for_a_family_adventur">"Die kleinen Besorgungen stehen hier. Platz im Kopf bleibt für ein gemeinsames Abenteuer."</string>
     <string name="msg_the_best_gift_ideas_start_with_a_thought_about_someone_you_love">"Die schönsten Geschenkideen beginnen mit einem Gedanken an einen lieben Menschen."</string>
     <string name="msg_this_task_is_paused_resume_lets_you_choose_the_next_occurrence">"Diese Aufgabe ist pausiert. Mit Fortsetzen wählt ihr die nächste Ausführung."</string>
     <string name="msg_this_task_has_changed_please_close_and_reopen_the_overview">"Diese Aufgabe wurde geändert. Bitte schließen und die Übersicht neu öffnen."</string>
-    <string name="msg_this_occurrence_is_already_confirmed_and_remains_unchanged_please_select">"Diese Ausführung wurde bereits bestätigt und bleibt unverändert. Bitte eine unbestätigte Ausführung wählen."</string>
+    <string name="msg_this_occurrence_is_already_confirmed_and_remains_unchanged_please_select">"Diese Ausführung wurde bereits bestätigt. Wähle „Nur diese Ausführung“ oder eine unbestätigte Ausführung."</string>
     <string name="msg_this_occurrence_has_changed_been_deleted_or_moved_please_close_and_reope">"Diese Ausführung wurde geändert, gelöscht oder verschoben. Bitte schließen und die Übersicht neu öffnen."</string>
     <string name="msg_these_settings_apply_to_this_phone_android_may_delay_delivery">"Diese Einstellungen gelten für dieses Telefon. Android kann die Zustellung verzögern."</string>
     <string name="msg_these_labels_apply_to_all_new_shopping_items_up_to_6">"Diese Labels gelten für alle neuen Einkäufe, höchstens 6."</string>
@@ -165,7 +165,6 @@
     <string name="msg_this_entry_has_already_been_restored">"Dieser Eintrag wurde bereits wiederhergestellt."</string>
     <string name="msg_this_entry_was_deleted_please_restore_it_from_trash_first">"Dieser Eintrag wurde gelöscht. Bitte zuerst im Papierkorb wiederherstellen."</string>
     <string name="msg_this_entry_has_changed_please_close_and_reopen_it_2192a4">"Dieser Eintrag wurde geändert. Bitte schließen und neu öffnen."</string>
-    <string name="msg_this_appointment_has_already_started_editing_is_no_longer_possible_delet">"Dieser Termin hat bereits begonnen. Bearbeiten ist nicht mehr möglich; Löschen bleibt verfügbar."</string>
     <string name="msg_this_appointment_is_cancelled">"Dieser Termin ist abgesagt."</string>
     <string name="msg_this_appointment_has_changed_or_been_cancelled">"Dieser Termin wurde geändert oder abgesagt."</string>
     <string name="msg_this_appointment_has_changed_been_deleted_or_moved_please_close_and_reop">"Dieser Termin wurde geändert, gelöscht oder verschoben. Bitte schließen und die Übersicht neu öffnen."</string>
@@ -705,7 +704,7 @@
     <string name="msg_additional_task_completion_help">Trage eine zusätzliche Erledigung ein. Der regelmäßige Zeitplan und die nächste geplante Ausführung bleiben unverändert.</string>
     <string name="msg_additional_task_completion_past_only">Bitte einen Zeitpunkt wählen, der bereits vergangen ist.</string>
     <string name="msg_single_task_rescheduling_help">Diese einzelne Ausführung kann vorgezogen oder nachgeholt werden, auch wenn sie bereits überfällig ist. Du kannst sie vor oder nach dem geplanten Zeitpunkt bestätigen. Der übrige Zeitplan bleibt unverändert.</string>
-    <string name="msg_task_edit_protected_help">Bestätigte Ausführungen bleiben erhalten. Korrigiere zuerst die Bestätigung, um eine Ausführung zu verschieben. Änderungen ab dieser Ausführung sind nur für zukünftige Ausführungen möglich.</string>
+    <string name="msg_task_edit_protected_help">Änderungen an mehreren Ausführungen sind ab einer kommenden, unbestätigten Ausführung möglich.</string>
     <string name="msg_please_select_task_occurrence">Bitte eine Ausführung auswählen.</string>
     <string name="msg_edit_task_series">Aufgabenserie bearbeiten</string>
     <string name="msg_edit_task_series_help">Änderungen gelten für alle kommenden, unbestätigten Ausführungen. Der Verlauf und Bestätigungen bleiben erhalten. Individuell verschobene Termine behalten ihr Datum und ihre Uhrzeit.</string>

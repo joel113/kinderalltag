@@ -505,6 +505,7 @@ class FamilyRepository(private val auth: FirebaseAuth, private val db: FirebaseF
             message(TextKey.THIS_CHANGE_REQUIRES_A_CURRENT_SERVER_CONNECTION)
         }
         val now = Instant.now()
+        var editsConfirmedTask = false
         if (request.action == OperationAction.EDIT) {
             requireLocalized(
                 activeDeletions(state.itemOperations).none {
@@ -528,35 +529,44 @@ class FamilyRepository(private val auth: FirebaseAuth, private val db: FirebaseF
                     state.taskDefinitions(now, includePaused = true).any {
                         it.taskId == request.itemId && !it.active
                     } && request.task?.active == true
+                val confirmed =
+                    Schedule.activeCompletions(state.events, request.anchorId).isNotEmpty()
                 require(
                     (original != null &&
                         !original.additional &&
-                        (request.scope == OperationScope.SINGLE || original.instant > now) &&
-                        Schedule.activeCompletions(state.events, original.id).isEmpty()) ||
+                        (request.scope == OperationScope.SINGLE ||
+                            (original.instant > now && !confirmed))) ||
                         (resuming && Instant.ofEpochMilli(request.actualStartMillis) > now)
                 ) {
                     text(TextKey.TASK_EDIT_PROTECTED_HELP)
                 }
                 requireNotNull(request.task).validate()
-                if (request.scope == OperationScope.SINGLE)
+                if (request.scope == OperationScope.SINGLE) {
                     requireLocalized(request.task.times.size == 1) {
                         message(TextKey.PLEASE_SELECT_EXACTLY_ONE_TIME_FOR_THIS_OCCURRENCE)
                     }
+                    editsConfirmedTask = confirmed
+                }
             } else {
                 requireNotNull(request.appointment).validate()
                 val source =
                     state
                         .appointmentOccurrences(request.actualDate, request.actualDate)
                         .firstOrNull { it.id == request.anchorId }
-                // Moved occurrences may be far from their original day; the editor carries their
-                // current start.
-                require(
-                    request.appointment.details
-                        .copy(date = request.appointment.activeFrom)
-                        .startInstant > now
-                )
-                requireLocalized(source != null && source.details.startInstant > now) {
-                    message(TextKey.APPOINTMENTS_THAT_HAVE_STARTED_REMAIN_UNCHANGED)
+                requireLocalized(source != null) {
+                    message(TextKey.THE_ORIGINAL_ENTRY_IS_NO_LONGER_AVAILABLE)
+                }
+                if (request.scope != OperationScope.SINGLE) {
+                    requireLocalized(source.details.startInstant > now) {
+                        message(TextKey.APPOINTMENTS_THAT_HAVE_STARTED_REMAIN_UNCHANGED)
+                    }
+                    requireLocalized(
+                        request.appointment.details
+                            .copy(date = request.appointment.activeFrom)
+                            .startInstant > now
+                    ) {
+                        message(TextKey.THE_APPOINTMENT_MUST_BE_IN_THE_FUTURE)
+                    }
                 }
             }
         }
@@ -571,6 +581,7 @@ class FamilyRepository(private val auth: FirebaseAuth, private val db: FirebaseF
                 authorId = user.uid,
                 authorName = (user.displayName ?: text(TextKey.PARENT)).take(120),
                 version = expectedVersion + 1,
+                editsConfirmedTask = editsConfirmedTask,
             )
         db.runTransaction { tx ->
                 check(tx.get(household.collection("members").document(user.uid)).exists())

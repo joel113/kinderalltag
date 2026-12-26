@@ -44,6 +44,7 @@ data class ItemOperation(
     val authorName: String = text(TextKey.PARENT),
     val version: Long = 0,
     val seriesFields: Set<String> = emptySet(),
+    val editsConfirmedTask: Boolean = false,
 ) {
     val key: String
         get() = "${type.name}_$itemId"
@@ -153,7 +154,9 @@ object ManagedTasks {
                 )
         val library = revisions + edits.mapNotNull { it.task }
         val pins = frozen(events, library)
-        val pinIds = pins.map { it.id }.toSet()
+        val pinsById = pins.associateBy { it.id }
+        val pinIds = pinsById.keys
+        val editedPinIds = mutableSetOf<String>()
         val result = Schedule.occurrences(revisions, date).associateBy { it.id }.toMutableMap()
         val templates =
             Schedule.revisionsOn(revisions, date).associateBy { it.taskId }.toMutableMap()
@@ -200,10 +203,16 @@ object ManagedTasks {
             val draft = edit.task ?: return@forEach
             val created = Instant.ofEpochMilli(edit.createdMillis)
             if (edit.scope == OperationScope.SINGLE) {
-                // A single unconfirmed execution can move across the edit clock. Its original
-                // identity remains fixed, while completion snapshots stay authoritative.
-                if (edit.anchorId !in pinIds) {
+                // Keep late offline confirmations pinned unless the edit explicitly targeted
+                // a confirmed occurrence.
+                val pin = pinsById[edit.anchorId]
+                if (
+                    pin == null ||
+                        (edit.editsConfirmedTask &&
+                            edit.createdMillis >= pin.revision.createdMillis)
+                ) {
                     val time = draft.times.singleOrNull() ?: return@forEach
+                    if (pin != null) editedPinIds += pin.id
                     val replacement =
                         Occurrence(
                             draft,
@@ -300,10 +309,10 @@ object ManagedTasks {
                     }
                 }
             }
-        // A moved, completed occurrence must stay at its actual day, even if its series has since
-        // changed.
-        pinIds.forEach { result.remove(it) }
-        pins.filter { it.date == date }.forEach { result[it.id] = it }
+        // Preserve the completed occurrence's position through series edits.
+        val uneditedPins = pins.filter { it.id !in editedPinIds }
+        uneditedPins.forEach { result.remove(it.id) }
+        uneditedPins.filter { it.date == date }.forEach { result[it.id] = it }
         val deleted = if (includeDeleted) emptyList() else activeDeletions(operations)
         return result.values
             .filter { occurrence ->
@@ -579,21 +588,14 @@ object ManagedAppointments {
             val source = series.firstOrNull { it.id == edit.sourceId } ?: return@forEach
             if (edit.scope == OperationScope.SINGLE) {
                 val current = result[edit.anchorId]
-                if (
-                    (edit.actualStartMillis > edit.createdMillis ||
-                        (edit.actualStartMillis == 0L &&
-                            current?.details?.startInstant?.let { it > created } == true)) &&
-                        draft.details.startInstant > created
-                ) {
-                    result[edit.anchorId] =
-                        AppointmentOccurrence(
-                            (current?.series ?: source).copy(rootId = edit.itemId),
-                            edit.anchorDate,
-                            draft.details,
-                            edit.sourceId,
-                            edit.anchorTime,
-                        )
-                }
+                result[edit.anchorId] =
+                    AppointmentOccurrence(
+                        (current?.series ?: source).copy(rootId = edit.itemId),
+                        edit.anchorDate,
+                        draft.details,
+                        edit.sourceId,
+                        edit.anchorTime,
+                    )
             } else {
                 val relevant =
                     result.values.filter {

@@ -1812,7 +1812,7 @@ internal fun OccurrenceDialog(
                                     onClick = onAdditional,
                                 )
                             )
-                        if (!occurrence.additional && completed.isEmpty())
+                        if (!occurrence.additional)
                             add(
                                 DetailActionSpec(
                                     text(TextKey.EDIT),

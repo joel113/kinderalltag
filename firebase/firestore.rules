@@ -462,7 +462,9 @@ service cloud.firestore {
         let key = d.type + '_' + d.itemId;
         let control = getAfter(/databases/$(database)/documents/households/family/itemControls/$(key)).data;
         let fields = ['type', 'itemId', 'action', 'scope', 'anchorId', 'anchorDate', 'anchorTime', 'sourceId', 'title', 'actualDate', 'actualStartAt', 'replacementStartAt', 'childId', 'recipient', 'task', 'appointment', 'restoresId', 'createdAt', 'authorId', 'authorName', 'version'];
-        return d.keys().hasAll(fields) && d.keys().hasOnly(fields.concat(['seriesFields']))
+        return d.keys().hasAll(fields) && d.keys().hasOnly(fields.concat(['seriesFields', 'editsConfirmedTask']))
+          && (!('editsConfirmedTask' in d) || (d.type == 'TASK' && d.action == 'EDIT'
+            && d.scope == 'SINGLE' && d.editsConfirmedTask == true))
           && (!('seriesFields' in d) || (d.type == 'TASK' && d.action == 'EDIT' && d.scope == 'ALL'
             && d.seriesFields is list && d.seriesFields.size() <= 4 && d.seriesFields.toSet().size() == d.seriesFields.size()
             && d.seriesFields.hasOnly(['title', 'notes', 'childId', 'responsibleParentId'])))
@@ -479,11 +481,11 @@ service cloud.firestore {
             || (d.type == 'APPOINTMENT' && d.childId == null && validRecipient(d.recipient, true)
               && exists(/databases/$(database)/documents/households/family/appointmentSeries/$(d.sourceId))))
           && ((d.action == 'EDIT' && (d.scope in ['SINGLE', 'FOLLOWING'] || (d.type == 'TASK' && d.scope == 'ALL')) && d.restoresId == null
-              && (d.actualStartAt > request.time
-                || (d.type == 'TASK' && d.scope == 'SINGLE'))
+              && (d.scope == 'SINGLE' || d.actualStartAt > request.time)
               && ((d.type == 'TASK' && validTaskSnapshot(d.task) && d.task.taskId == d.itemId && d.appointment == null
                   && (d.scope != 'SINGLE' || (d.task.times.size() == 1 && d.replacementStartAt is timestamp)))
-                || (d.type == 'APPOINTMENT' && d.task == null && validAppointmentSnapshot(d.appointment) && d.replacementStartAt > request.time)))
+                || (d.type == 'APPOINTMENT' && d.task == null && validAppointmentSnapshot(d.appointment) && d.replacementStartAt is timestamp
+                  && (d.scope == 'SINGLE' || d.replacementStartAt > request.time))))
             || (d.action == 'DELETE' && d.task == null && d.appointment == null && d.restoresId == null)
             || (d.action == 'RESTORE' && d.task == null && d.appointment == null && text(d.restoresId, 100)
               && get(/databases/$(database)/documents/households/family/itemOperations/$(d.restoresId)).data.action == 'DELETE'

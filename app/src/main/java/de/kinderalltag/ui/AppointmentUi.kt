@@ -235,23 +235,22 @@ internal fun AppointmentDialogs(
                     },
                     secondary =
                         buildList {
-                            if (future)
-                                add(
-                                    DetailActionSpec(
-                                        text(TextKey.EDIT),
-                                        Icons.Default.Edit,
-                                        canManage,
-                                        onClick = {
-                                            ui.editor =
-                                                AppointmentEditTarget(
-                                                    selected,
-                                                    following,
-                                                    operationVersion = ui.selectedOperationVersion,
-                                                )
-                                            ui.selected = null
-                                        },
-                                    )
+                            add(
+                                DetailActionSpec(
+                                    text(TextKey.EDIT),
+                                    Icons.Default.Edit,
+                                    canManage,
+                                    onClick = {
+                                        ui.editor =
+                                            AppointmentEditTarget(
+                                                selected,
+                                                future && following,
+                                                operationVersion = ui.selectedOperationVersion,
+                                            )
+                                        ui.selected = null
+                                    },
                                 )
+                            )
                             add(
                                 DetailActionSpec(
                                     text(TextKey.SHARE),
@@ -354,13 +353,6 @@ internal fun AppointmentDialogs(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-            if (!future)
-                DetailNotice(
-                    text(
-                        TextKey
-                            .THIS_APPOINTMENT_HAS_ALREADY_STARTED_EDITING_IS_NO_LONGER_POSSIBLE_DELET
-                    )
-                )
             if (!visible)
                 DetailNotice(
                     text(
@@ -593,7 +585,8 @@ private fun AppointmentEditor(
                             { it?.let { chosen -> date = chosen } },
                             enabled = !busy,
                             minDate =
-                                if (allDay) LocalDate.now(FAMILY_ZONE).plusDays(1)
+                                if (singleException) null
+                                else if (allDay) LocalDate.now(FAMILY_ZONE).plusDays(1)
                                 else LocalDate.now(FAMILY_ZONE),
                         )
                     }
@@ -749,9 +742,10 @@ private fun AppointmentEditor(
                                             notes.trim(),
                                             reminder,
                                         )
-                                    requireLocalized(details.startInstant > Instant.now()) {
-                                        message(TextKey.THE_APPOINTMENT_MUST_BE_IN_THE_FUTURE)
-                                    }
+                                    if (!singleException)
+                                        requireLocalized(details.startInstant > Instant.now()) {
+                                            message(TextKey.THE_APPOINTMENT_MUST_BE_IN_THE_FUTURE)
+                                        }
                                     val count =
                                         if (repeat == AppointmentRepeat.ONCE) 1
                                         else interval.toInt()
