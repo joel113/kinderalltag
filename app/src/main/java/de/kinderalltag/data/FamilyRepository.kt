@@ -535,14 +535,14 @@ class FamilyRepository(private val auth: FirebaseAuth, private val db: FirebaseF
                     (original != null &&
                         !original.additional &&
                         (request.scope == OperationScope.SINGLE ||
-                            (original.instant > now && !confirmed))) ||
+                            (original.dueAt > now && !confirmed))) ||
                         (resuming && Instant.ofEpochMilli(request.actualStartMillis) > now)
                 ) {
                     text(TextKey.TASK_EDIT_PROTECTED_HELP)
                 }
                 requireNotNull(request.task).validate()
                 if (request.scope == OperationScope.SINGLE) {
-                    requireLocalized(request.task.times.size == 1) {
+                    requireLocalized(request.task.slotTimes.size == 1) {
                         message(TextKey.PLEASE_SELECT_EXACTLY_ONE_TIME_FOR_THIS_OCCURRENCE)
                     }
                     editsConfirmedTask = confirmed

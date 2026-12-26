@@ -61,7 +61,7 @@ test('time arrays retain strict slot boundaries, types, uniqueness and the eight
   for (let count = 1; count <= 8; count++) await assertSucceeds(setDoc(doc(db, `${path}/revisions/slots-${count}`),
     { ...revision('parent-a'), times: times.slice(0, count) }));
   for (const [index, invalid] of [
-    [], [...times, '23:58'], ['08:00', '08:00'], ['08:00,09:00'], ['08:00,09:00', '10:00'],
+    [...times, '23:58'], ['08:00', '08:00'], ['08:00,09:00'], ['08:00,09:00', '10:00'],
     ['08:0', '09:000'], ['08:00:01'], ['24:00'], [null], [true], [800], [8.5], [{ value: '08:00' }],
     [...times.slice(0, 7), '24:00'],
   ].entries()) await assertFails(setDoc(doc(db, `${path}/revisions/bad-slots-${index}`),
@@ -326,6 +326,27 @@ test('operation writes reject missing paired controls, stale versions and schema
   }
   await assertFails(writeOperation(dbFor('stranger'), 'outsider', itemOperation('stranger', { version: 2 })));
 });
+test('all-day tasks accept untimed revisions, single edits and confirmation snapshots', async () => {
+  const db = dbFor('parent-a');
+  await assertSucceeds(setDoc(doc(db, `${path}/revisions/source`), { ...revision('parent-a'), times: [] }));
+  const occurrenceId = 'task-1_source_2026-11-16_0';
+  const allDay = { ...taskSnapshot(), times: [], slotOrigins: ['source|0'] };
+  const draft = { ...allDay, id: 'moved', frequency: 'ONCE' };
+  const edit = itemOperation('parent-a', {
+    action: 'EDIT', scope: 'SINGLE', anchorId: occurrenceId, anchorTime: '00:00',
+    task: draft, replacementStartAt: Timestamp.fromMillis(1),
+  });
+  await assertSucceeds(writeOperation(db, 'move-all-day', edit));
+  await assertFails(writeOperation(db, 'bad-untimed-origins', {
+    ...edit, task: { ...draft, slotOrigins: ['source|0', 'source|28800'] }, version: 2,
+  }));
+  const snapshot = { revision: draft, date: '2026-11-16', time: '00:00', id: occurrenceId,
+    originalDate: '2026-11-16', originalTime: '00:00', sourceId: 'source' };
+  await assertSucceeds(setDoc(doc(db, `${path}/events/all-day-complete`), event('parent-a', {
+    occurrenceId, taskSnapshot: snapshot,
+  })));
+});
+
 test('future task edits accept a validated snapshot but cannot edit past anchors', async () => {
   const db = dbFor('parent-a');
   await seedOperationSource(db);

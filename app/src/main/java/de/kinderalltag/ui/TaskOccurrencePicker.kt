@@ -104,7 +104,7 @@ internal fun TaskOccurrenceChoices(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            formats.time(occurrence.time),
+                            formats.taskTime(occurrence),
                             style = MaterialTheme.typography.titleMedium,
                             color = AppTheme.colors.primary,
                         )

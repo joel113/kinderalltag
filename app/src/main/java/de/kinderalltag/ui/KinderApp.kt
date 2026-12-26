@@ -11,12 +11,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -1334,9 +1335,9 @@ internal fun Checklist(
                                     )
                                     ItemMetadataIndicators(occurrence.revision.notes)
                                     Text(
-                                        if (occurrence.date == date) formats.time(occurrence.time)
+                                        if (occurrence.date == date) formats.taskTime(occurrence)
                                         else
-                                            "${formats.fullDate(occurrence.date)} · ${formats.time(occurrence.time)}",
+                                            "${formats.fullDate(occurrence.date)} · ${formats.taskTime(occurrence)}",
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Text(
@@ -1646,8 +1647,11 @@ private fun TaskList(
                     val times =
                         if (task.frequency == Frequency.ONCE) timing?.times ?: task.times
                         else task.times
+                    val allDay =
+                        if (task.frequency == Frequency.ONCE) timing?.allDay ?: task.allDay
+                        else task.allDay
                     Text(
-                        times.sorted().joinToString(" · ", transform = formats::time) +
+                        formats.times(times.sorted(), allDay) +
                             " · " +
                             frequencyLabel(task.frequency, task.interval)
                     )
@@ -1905,7 +1909,7 @@ internal fun OccurrenceDialog(
                     ?: text(TextKey.AREA),
             )
             DetailValue(Icons.Default.Event, text(TextKey.DATE), formats.fullDate(occurrence.date))
-            DetailValue(Icons.Default.Schedule, text(TextKey.TIME), formats.time(occurrence.time))
+            DetailValue(Icons.Default.Schedule, text(TextKey.TIME), formats.taskTime(occurrence))
             DetailValue(
                 Icons.Default.Person,
                 text(TextKey.ASSIGNED_TO),
@@ -2430,10 +2434,14 @@ private fun TaskEditor(
     }
     var weekdays by rememberSaveable { mutableStateOf(existing?.weekdays ?: emptySet()) }
     var intervalText by rememberSaveable { mutableStateOf((existing?.interval ?: 1).toString()) }
+    var allDay by rememberSaveable { mutableStateOf(existing?.allDay ?: true) }
     var times by rememberSaveable {
         mutableStateOf(
-            if (single) listOf(requireNotNull(selection).occurrence.time)
-            else existing?.times ?: listOf(LocalTime.of(8, 0))
+            when {
+                existing == null || existing.allDay -> listOf(LocalTime.of(8, 0))
+                single -> listOf(requireNotNull(selection).occurrence.time)
+                else -> existing.times
+            }
         )
     }
     var start by rememberSaveable {
@@ -2570,24 +2578,52 @@ private fun TaskEditor(
                             enabled = !busy,
                         )
                     }
-                    item {
-                        Text(text(TextKey.RECURRENCE), style = MaterialTheme.typography.titleSmall)
-                    }
                     if (!single)
-                        items(Frequency.entries) { value ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable { frequency = value },
-                                verticalAlignment = Alignment.CenterVertically,
+                        item {
+                            var expanded by remember { mutableStateOf(false) }
+                            fun optionLabel(value: Frequency) =
+                                when (value) {
+                                    Frequency.DAILY -> text(TextKey.DAYS_E94F59)
+                                    Frequency.WEEKS -> text(TextKey.WEEKS)
+                                    Frequency.MONTHS -> text(TextKey.MONTHS)
+                                    else -> frequencyLabel(value)
+                                }
+
+                            ExposedDropdownMenuBox(
+                                expanded = expanded && !busy,
+                                onExpandedChange = { expanded = it },
                             ) {
-                                RadioButton(frequency == value, { frequency = value })
-                                Text(
-                                    when (value) {
-                                        Frequency.DAILY -> text(TextKey.DAYS_E94F59)
-                                        Frequency.WEEKS -> text(TextKey.WEEKS)
-                                        Frequency.MONTHS -> text(TextKey.MONTHS)
-                                        else -> frequencyLabel(value)
-                                    }
+                                OutlinedTextField(
+                                    value = optionLabel(frequency),
+                                    onValueChange = {},
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .menuAnchor(
+                                                MenuAnchorType.PrimaryNotEditable,
+                                                enabled = !busy,
+                                            ),
+                                    enabled = !busy,
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text(text(TextKey.RECURRENCE)) },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded && !busy)
+                                    },
                                 )
+                                ExposedDropdownMenu(
+                                    expanded = expanded && !busy,
+                                    onDismissRequest = { expanded = false },
+                                ) {
+                                    Frequency.entries.forEach { value ->
+                                        DropdownMenuItem(
+                                            text = { Text(optionLabel(value)) },
+                                            onClick = {
+                                                frequency = value
+                                                expanded = false
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     if (
@@ -2658,15 +2694,21 @@ private fun TaskEditor(
                             }
                         }
                     item {
-                        if (single)
-                            TimePickerField(
-                                text(TextKey.TIME),
-                                times.single(),
-                                { times = listOf(it) },
-                                enabled = !busy,
-                            )
-                        else TimeSlotsPicker(times, { times = it }, enabled = !busy)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .toggleable(
+                                    value = allDay,
+                                    enabled = !busy,
+                                    role = Role.Switch,
+                                    onValueChange = { allDay = it },
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text(TextKey.ALL_DAY), Modifier.weight(1f))
+                            Switch(checked = allDay, onCheckedChange = null, enabled = !busy)
+                        }
                     }
+                    if (!allDay) item { TimeSlotsPicker(times, { times = it }, enabled = !busy) }
                     item {
                         DatePickerField(
                             if (frequency == Frequency.ONCE) text(TextKey.DATE)
@@ -2717,7 +2759,7 @@ private fun TaskEditor(
                                             notes.trim(),
                                             frequency,
                                             weekdays,
-                                            times.sorted(),
+                                            if (allDay) emptyList() else times.sorted(),
                                             start,
                                             if (frequency == Frequency.ONCE) null else end,
                                             effective,

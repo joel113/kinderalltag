@@ -95,7 +95,7 @@ fun activityHistory(
         val task =
             event.taskSnapshot?.revision
                 ?: revisions.firstOrNull { revision ->
-                    revision.times.any { time ->
+                    revision.slotTimes.any { time ->
                         Occurrence(revision, event.date, time).id == event.occurrenceId
                     }
                 }

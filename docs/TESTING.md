@@ -447,3 +447,21 @@ Archive an outing and check that both phones show it only in **Archiv** with
 the saved progress. Delete the template and verify the active and archived
 outings remain accessible. Check the menu, dialogs, and progress in German
 and English.
+
+
+## All-day tasks
+
+Deploy the updated Firestore rules and update both phones before creating all-day
+tasks. Older versions expect every task to have a stored time.
+
+- Create a one-off and a recurring task. Verify **Ganztägig** is on by default,
+  the time picker is hidden, and each scheduled day has one occurrence labeled
+  **Ganztägig**. Confirm one before the end of its day. An unfinished occurrence
+  becomes overdue at the next midnight in Europe/Berlin.
+- Turn **Ganztägig** off and choose a time. Verify it appears in the day view
+  and schedules a reminder. Turn it back on for an upcoming occurrence with an
+  existing alarm and verify the alarm is canceled. Existing timed tasks keep
+  their times and reminders when updated to the new app.
+- Open an existing task with several times. Verify each saved time can still be
+  changed or removed and the add-time control is gone. Check both phones show the
+  same edited occurrence and completion history.

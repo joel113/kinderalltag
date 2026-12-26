@@ -203,7 +203,6 @@ internal fun TimeSlotsPicker(
     onChange: (List<LocalTime>) -> Unit,
     enabled: Boolean,
 ) {
-    var adding by rememberSaveable { mutableStateOf(false) }
     var duplicate by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         times.forEachIndexed { index, time ->
@@ -228,18 +227,5 @@ internal fun TimeSlotsPicker(
         }
         if (duplicate)
             Text(text(TextKey.THIS_TIME_ALREADY_EXISTS), color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = { adding = true }, enabled = enabled && times.size < 8) {
-            Text(text(TextKey.ADD_TIME_8, times.size))
-        }
     }
-    if (adding)
-        NativeTimeDialog(
-            times.last().plusHours(1),
-            { selected ->
-                duplicate = selected in times
-                if (!duplicate) onChange((times + selected).sorted())
-                adding = false
-            },
-            { adding = false },
-        )
 }

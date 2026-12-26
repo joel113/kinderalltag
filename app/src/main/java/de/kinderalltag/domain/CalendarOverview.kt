@@ -120,7 +120,8 @@ fun taskCalendarPreviews(
                 CalendarPreviewItem(
                     id,
                     occurrences.first().revision.title,
-                    occurrences.map { it.time }.distinct().sorted(),
+                    occurrences.filterNot { it.allDay }.map { it.time }.distinct().sorted(),
+                    allDay = occurrences.any { it.allDay },
                 )
             }
             .sortedWith(

@@ -113,7 +113,7 @@ class FamilyActivityNoticeTracker {
                     event.taskSnapshot?.revision?.title
                         ?: revisions
                             .firstOrNull { revision ->
-                                revision.times.any {
+                                revision.slotTimes.any {
                                     Occurrence(revision, event.date, it).id == event.occurrenceId
                                 }
                             }

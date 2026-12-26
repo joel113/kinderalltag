@@ -6,7 +6,11 @@ import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-data class TaskOverviewTiming(val date: LocalDate, val times: List<LocalTime>)
+data class TaskOverviewTiming(
+    val date: LocalDate,
+    val times: List<LocalTime>,
+    val allDay: Boolean = false,
+)
 
 /** Use actual managed dates/times, including moved executions and deletion masks. */
 fun taskOverviewTimings(
@@ -44,9 +48,11 @@ fun taskOverviewTimings(
         .groupBy { it.revision.taskId }
         .mapValues { (_, executions) ->
             val firstDay = executions.minOf { it.date }
+            val onFirstDay = executions.filter { it.date == firstDay }
             TaskOverviewTiming(
                 firstDay,
-                executions.filter { it.date == firstDay }.map { it.time }.distinct().sorted(),
+                onFirstDay.filterNot { it.allDay }.map { it.time }.distinct().sorted(),
+                allDay = onFirstDay.any { it.allDay },
             )
         }
 }

@@ -697,7 +697,6 @@ internal val TextKey.resourceId: Int
             TextKey.DAILY -> R.string.msg_daily
             TextKey.TIME -> R.string.msg_time
             TextKey.TIME_A3636D -> R.string.msg_time_a3636d
-            TextKey.ADD_TIME_8 -> R.string.msg_add_time_8
             TextKey.INVALID_ORDER_PLEASE_REOPEN_THE_LIST ->
                 R.string.msg_invalid_order_please_reopen_the_list
             TextKey.INVALID_ORDER_VERSION -> R.string.msg_invalid_order_version

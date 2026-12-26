@@ -24,13 +24,13 @@ fun overdueTaskOccurrences(
     // Today advances with the clock; browsing another day evaluates its full schedule.
     val cutoff =
         if (date == now.atZone(FAMILY_ZONE).toLocalDate()) now
-        else date.plusDays(1).atStartOfDay(FAMILY_ZONE).toInstant().minusNanos(1)
+        else date.plusDays(1).atStartOfDay(FAMILY_ZONE).toInstant()
     val latestDue =
         (past + ManagedTasks.occurrences(revisions, events, operations, date))
-            .filter { !it.additional && it.instant <= cutoff }
+            .filter { !it.additional && it.dueAt <= cutoff }
             .groupBy { it.revision.taskId }
             .mapValues { (_, occurrences) ->
-                occurrences.maxWith(compareBy<Occurrence> { it.instant }.thenBy { it.id }).id
+                occurrences.maxWith(compareBy<Occurrence> { it.dueAt }.thenBy { it.id }).id
             }
     val eventsByOccurrence = events.groupBy { it.occurrenceId }
     return past

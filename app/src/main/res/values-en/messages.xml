@@ -409,7 +409,6 @@
     <string name="msg_daily">"Daily"</string>
     <string name="msg_time">"Time"</string>
     <string name="msg_time_a3636d">"Time %1$s"</string>
-    <string name="msg_add_time_8">"Add time (%1$s/8)"</string>
     <string name="msg_invalid_order_please_reopen_the_list">"Invalid order. Please reopen the list."</string>
     <string name="msg_invalid_order_version">"Invalid order version."</string>
     <string name="msg_invalid_nested_appointments">"Invalid nested appointments."</string>

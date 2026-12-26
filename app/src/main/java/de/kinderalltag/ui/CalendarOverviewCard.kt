@@ -145,9 +145,7 @@ internal fun CalendarOverviewCard(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
                 items.take(3).forEach { item ->
-                    val time =
-                        if (item.allDay) text(TextKey.ALL_DAY)
-                        else item.times.joinToString(" / ") { formats.time(it) }
+                    val time = formats.times(item.times, item.allDay, " / ")
                     Row(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))

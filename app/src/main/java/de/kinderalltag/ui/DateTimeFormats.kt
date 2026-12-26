@@ -1,6 +1,9 @@
 package de.kinderalltag.ui
 
 import de.kinderalltag.domain.FAMILY_ZONE
+import de.kinderalltag.domain.Occurrence
+import de.kinderalltag.text.TextKey
+import de.kinderalltag.text.text
 import java.text.DateFormat
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -24,6 +27,13 @@ internal class DateTimeFormats(val locale: Locale, clockFormat: DateFormat) {
         clock.format(
             Date.from(LocalDate.of(2000, 1, 1).atTime(value).atZone(FAMILY_ZONE).toInstant())
         )
+
+    fun taskTime(occurrence: Occurrence): String =
+        if (occurrence.allDay) text(TextKey.ALL_DAY) else time(occurrence.time)
+
+    fun times(times: List<LocalTime>, allDay: Boolean, separator: String = " · "): String =
+        (listOfNotNull(if (allDay) text(TextKey.ALL_DAY) else null) + times.map(::time))
+            .joinToString(separator)
 
     fun timestamp(value: Instant): String =
         "${date(value.atZone(FAMILY_ZONE).toLocalDate())}, ${clock.format(Date.from(value))}"

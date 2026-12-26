@@ -409,7 +409,6 @@
     <string name="msg_daily">"Täglich"</string>
     <string name="msg_time">"Uhrzeit"</string>
     <string name="msg_time_a3636d">"Uhrzeit %1$s"</string>
-    <string name="msg_add_time_8">"Uhrzeit hinzufügen (%1$s/8)"</string>
     <string name="msg_invalid_order_please_reopen_the_list">"Ungültige Reihenfolge. Bitte die Liste neu öffnen."</string>
     <string name="msg_invalid_order_version">"Ungültige Version der Reihenfolge."</string>
     <string name="msg_invalid_nested_appointments">"Ungültige verschachtelte Termine."</string>

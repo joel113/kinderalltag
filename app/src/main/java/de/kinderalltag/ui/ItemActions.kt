@@ -45,7 +45,7 @@ internal fun taskEditBlockReason(
         scope != OperationScope.SINGLE &&
             Schedule.activeCompletions(events, occurrence.id).isNotEmpty() ->
             text(TextKey.THIS_OCCURRENCE_IS_ALREADY_CONFIRMED_AND_REMAINS_UNCHANGED_PLEASE_SELECT)
-        occurrence.instant <= now && scope != OperationScope.SINGLE ->
+        occurrence.dueAt <= now && scope != OperationScope.SINGLE ->
             text(TextKey.THIS_OCCURRENCE_S_SCHEDULED_TIME_IS_ALREADY_IN_THE_PAST_ONLY_UPCOMING_RE)
         else -> null
     }
@@ -86,11 +86,14 @@ internal fun taskOperation(
         occurrence.sourceRevisionId,
         draft?.title ?: occurrence.revision.title,
         actualDate = occurrence.date,
-        actualStartMillis = occurrence.instant.toEpochMilli(),
+        actualStartMillis =
+            (if (action == OperationAction.EDIT && scope != OperationScope.SINGLE) occurrence.dueAt
+                else occurrence.instant)
+                .toEpochMilli(),
         replacementStartMillis =
             if (scope == OperationScope.SINGLE && draft != null)
                 draft.start
-                    .atTime(draft.times.single())
+                    .atTime(draft.slotTimes.single())
                     .atZone(FAMILY_ZONE)
                     .toInstant()
                     .toEpochMilli()
@@ -140,7 +143,7 @@ internal fun taskActionOccurrences(
         return live
     val source = state.revisions.firstOrNull { it.taskId == task.taskId } ?: return emptyList()
     val resumed =
-        task.times.mapIndexed { index, time ->
+        task.slotTimes.mapIndexed { index, time ->
             val origin = task.slotOrigins.getOrNull(index) ?: "${source.id}|${time.toSecondOfDay()}"
             val originalTime = LocalTime.ofSecondOfDay(origin.substringAfterLast('|').toLong())
             Occurrence(
@@ -185,7 +188,7 @@ internal fun initialTaskActionOccurrence(
                         .flatMap { taskActionOccurrences(state, definition, it) }
                 }
             upcoming.firstOrNull {
-                it.instant > now &&
+                it.dueAt > now &&
                     (target.deleting || Schedule.activeCompletions(state.events, it.id).isEmpty())
             }
                 ?: definition
@@ -383,7 +386,7 @@ internal fun ItemActionDialog(
                     } else {
                         selected?.let {
                             Text(
-                                "${formats.fullDate(it.date)} · ${formats.time(it.time)}",
+                                "${formats.fullDate(it.date)} · ${formats.taskTime(it)}",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -478,7 +481,7 @@ internal fun ItemActionDialog(
                                         Occurrence(
                                             definition,
                                             date,
-                                            definition.times.first(),
+                                            definition.slotTimes.first(),
                                             sourceRevisionId = source.id,
                                         )
                                     }

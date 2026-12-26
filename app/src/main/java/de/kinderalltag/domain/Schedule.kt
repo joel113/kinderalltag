@@ -80,6 +80,13 @@ data class TaskRevision(
     val slotOrigins: List<String> = emptyList(),
     val interval: Int = 1,
 ) {
+    val allDay: Boolean
+        get() = times.isEmpty()
+
+    // An untimed task has one occurrence per day, with midnight used for its slot identity.
+    val slotTimes: List<LocalTime>
+        get() = times.ifEmpty { listOf(LocalTime.MIDNIGHT) }
+
     fun validate() {
         requireLocalized(interval in 1..1000) { message(TextKey.INTERVAL_1_TO_1000) }
         requireLocalized(
@@ -97,9 +104,7 @@ data class TaskRevision(
         requireLocalized(end == null || end >= start) {
             message(TextKey.THE_END_DATE_IS_BEFORE_THE_START_DATE)
         }
-        requireLocalized(
-            times.isNotEmpty() && times.size <= 8 && times.distinct().size == times.size
-        ) {
+        requireLocalized(times.size <= 8 && times.distinct().size == times.size) {
             message(TextKey.PLEASE_SPECIFY_1_TO_8_DISTINCT_TIMES)
         }
         requireLocalized(times.all { it.second == 0 && it.nano == 0 }) {
@@ -173,6 +178,12 @@ data class Occurrence(
     val id: String
         get() = stableId ?: "${revision.taskId}_${revision.id}_${date}_${time.toSecondOfDay()}"
 
+    val allDay: Boolean
+        get() = revision.allDay && !additional
+
+    val dueAt: Instant
+        get() = if (allDay) date.plusDays(1).atStartOfDay(FAMILY_ZONE).toInstant() else instant
+
     // java.time resolves spring gaps forward and autumn overlaps to the earlier offset.
     val instant: Instant
         get() = date.atTime(time).atZone(FAMILY_ZONE).toInstant()
@@ -212,7 +223,8 @@ object Schedule {
         return (0L..6L)
             .flatMap { occurrences(revisions, today.plusDays(it)) }
             .filter {
-                (it.instant > now || it.id in pendingIds) &&
+                !it.allDay &&
+                    (it.instant > now || it.id in pendingIds) &&
                     activeCompletions(byOccurrence[it.id].orEmpty(), it.id).isEmpty()
             }
             .sortedBy { it.instant }
@@ -235,7 +247,7 @@ object Schedule {
     fun occurrences(revisions: List<TaskRevision>, date: LocalDate): List<Occurrence> =
         revisionsOn(revisions, date)
             .filter { it.isDue(date) }
-            .flatMap { revision -> revision.times.map { Occurrence(revision, date, it) } }
+            .flatMap { revision -> revision.slotTimes.map { Occurrence(revision, date, it) } }
             .sortedWith(compareBy<Occurrence> { it.time }.thenBy { it.revision.title })
 
     fun upcomingTasks(revisions: List<TaskRevision>, today: LocalDate): List<TaskRevision> =

@@ -159,6 +159,34 @@ class ItemOperationsTest {
         )
 
     @Test
+    fun timedSeriesCanBecomeAllDayAndItsCurrentOccurrenceCanBecomeTimedAgain() {
+        val oneSlot = task.copy(times = listOf(LocalTime.of(18, 0)))
+        val anchor = Occurrence(oneSlot, day, oneSlot.times.single())
+        val allDay =
+            editTask(anchor = anchor, draft = oneSlot.copy(id = "all-day", times = emptyList()))
+        val revisions = listOf(oneSlot)
+        fun occurrences(date: LocalDate, operations: List<ItemOperation>) =
+            ManagedTasks.occurrences(revisions, emptyList(), operations, date)
+
+        val changed = occurrences(day, listOf(allDay)).single()
+        assertTrue(changed.allDay)
+        assertEquals(anchor.id, changed.id)
+        assertFalse(occurrences(day.minusDays(1), listOf(allDay)).single().allDay)
+
+        val timed =
+            editTask(
+                id = "timed-edit",
+                anchor = changed,
+                draft = oneSlot.copy(id = "timed", times = listOf(LocalTime.of(21, 0))),
+                hour = 19,
+            )
+        val updated = occurrences(day, listOf(allDay, timed)).single()
+        assertFalse(updated.allDay)
+        assertEquals(LocalTime.of(21, 0), updated.time)
+        assertEquals(anchor.id, updated.id)
+    }
+
+    @Test
     fun immediateEditPreservesStartedTasksAndChangesUpcomingSlotsWithStableIds() {
         val edit = editTask()
         val result = tasks(operations = listOf(edit))

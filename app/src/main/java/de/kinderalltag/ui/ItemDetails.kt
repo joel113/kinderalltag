@@ -394,7 +394,7 @@ internal fun TaskDefinitionDialog(
             DetailValue(
                 Icons.Default.Schedule,
                 text(TextKey.TIMES),
-                task.times.joinToString(" · ", transform = formats::time),
+                formats.times(task.times, task.allDay),
             )
             val recurrence =
                 when (task.frequency) {
@@ -455,7 +455,7 @@ internal fun TaskDefinitionDialog(
                     Icon(if (completed) Icons.Default.CheckCircle else Icons.Default.Schedule, null)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "${formats.time(occurrence.time)} · ${if (occurrence.additional) text(TextKey.ADDITIONAL_TASK_COMPLETION) else if (completed) text(TextKey.COMPLETED_DETAILS) else text(TextKey.CONFIRM_OCCURRENCE)}",
+                        "${formats.taskTime(occurrence)} · ${if (occurrence.additional) text(TextKey.ADDITIONAL_TASK_COMPLETION) else if (completed) text(TextKey.COMPLETED_DETAILS) else text(TextKey.CONFIRM_OCCURRENCE)}",
                         modifier = Modifier.weight(1f),
                     )
                     Icon(Icons.Default.ChevronRight, null)

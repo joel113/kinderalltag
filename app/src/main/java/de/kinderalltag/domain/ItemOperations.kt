@@ -128,7 +128,7 @@ object ManagedTasks {
                         ) ?: return@mapNotNull null
                 event.taskSnapshot
                     ?: revisions.firstNotNullOfOrNull { revision ->
-                        revision.times.firstNotNullOfOrNull { time ->
+                        revision.slotTimes.firstNotNullOfOrNull { time ->
                             Occurrence(revision, event.date, time).takeIf {
                                 it.id == event.occurrenceId
                             }
@@ -175,7 +175,7 @@ object ManagedTasks {
                         val mapping = mapSlots(source, template)
                         val index = mapping.slotOrigins.indexOf(origin)
                         if (index >= 0) {
-                            val time = template.times[index]
+                            val time = template.slotTimes[index]
                             val alias =
                                 result.values.firstOrNull {
                                     it.revision.taskId == pin.revision.taskId &&
@@ -185,7 +185,7 @@ object ManagedTasks {
                             if (alias != null && alias.id !in pinIds) {
                                 result.remove(alias.id)
                                 val origins =
-                                    template.times
+                                    template.slotTimes
                                         .mapIndexed { i, t ->
                                             template.slotOrigins.getOrNull(i)
                                                 ?: "${template.id}|${t.toSecondOfDay()}"
@@ -211,7 +211,7 @@ object ManagedTasks {
                         (edit.editsConfirmedTask &&
                             edit.createdMillis >= pin.revision.createdMillis)
                 ) {
-                    val time = draft.times.singleOrNull() ?: return@forEach
+                    val time = draft.slotTimes.singleOrNull() ?: return@forEach
                     if (pin != null) editedPinIds += pin.id
                     val replacement =
                         Occurrence(
@@ -237,16 +237,13 @@ object ManagedTasks {
                                     .toInstant() >= edit.anchorInstant)
                     }
                 val protected =
-                    relevant
-                        .filter { it.id in pinIds || it.instant <= created }
-                        .map { it.id }
-                        .toSet()
+                    relevant.filter { it.id in pinIds || it.dueAt <= created }.map { it.id }.toSet()
                 relevant.filter { it.id !in protected }.forEach { result.remove(it.id) }
                 val mapped = remapForDate(draft, templates[draft.taskId], library)
                 if (edit.scope == OperationScope.ALL || date >= edit.anchorDate)
                     templates[draft.taskId] = mapped
                 if (mapped.isDue(date))
-                    mapped.times.forEachIndexed { index, time ->
+                    mapped.slotTimes.forEachIndexed { index, time ->
                         val origin = mapped.slotOrigins[index]
                         val source = origin.substringBeforeLast('|')
                         val originalTime =
@@ -260,7 +257,7 @@ object ManagedTasks {
                                     .atTime(originalTime)
                                     .atZone(FAMILY_ZONE)
                                     .toInstant() >= edit.anchorInstant) &&
-                                replacement.instant > created &&
+                                replacement.dueAt > created &&
                                 id !in protected &&
                                 id !in pinIds
                         )
@@ -282,7 +279,7 @@ object ManagedTasks {
                         single != null &&
                             edit.version > single.version &&
                             occurrence.revision.taskId == edit.itemId &&
-                            occurrence.instant > Instant.ofEpochMilli(edit.createdMillis) &&
+                            occurrence.dueAt > Instant.ofEpochMilli(edit.createdMillis) &&
                             occurrence.id !in pinIds
                     ) {
                         val original = occurrence.revision
@@ -339,17 +336,17 @@ object ManagedTasks {
         if (template == null)
             return draft.copy(
                 slotOrigins =
-                    draft.times.mapIndexed { i, time ->
+                    draft.slotTimes.mapIndexed { i, time ->
                         draft.slotOrigins.getOrNull(i) ?: "${draft.id}|${time.toSecondOfDay()}"
                     }
             )
-        val available = template.times.indices.toMutableSet()
+        val available = template.slotTimes.indices.toMutableSet()
         val origins =
-            template.times.mapIndexed { i, time ->
+            template.slotTimes.mapIndexed { i, time ->
                 template.slotOrigins.getOrNull(i) ?: "${template.id}|${time.toSecondOfDay()}"
             }
         val wanted =
-            draft.times.mapIndexed { i, time ->
+            draft.slotTimes.mapIndexed { i, time ->
                 draft.slotOrigins.getOrNull(i) ?: "${draft.id}|${time.toSecondOfDay()}"
             }
         val assigned = mutableMapOf<Int, String>()
@@ -377,7 +374,7 @@ object ManagedTasks {
             .forEach { index ->
                 val source = library.firstOrNull { it.id == wanted[index].substringBeforeLast('|') }
                 val time = LocalTime.ofSecondOfDay(wanted[index].substringAfterLast('|').toLong())
-                val position = source?.times?.indexOf(time)
+                val position = source?.slotTimes?.indexOf(time)
                 assign(index, position?.takeIf { it >= 0 })
             }
         return draft.copy(slotOrigins = wanted.indices.map { assigned[it] ?: wanted[it] })
@@ -427,7 +424,7 @@ object ManagedTasks {
             }
             .distinct()
             .flatMap { occurrences(revisions, events, operations, it) }
-            .filter { !it.additional && it.revision.taskId == taskId && it.instant > now }
+            .filter { !it.additional && it.revision.taskId == taskId && it.dueAt > now }
             .distinctBy { it.id }
             .sortedWith(compareBy<Occurrence> { it.instant }.thenBy { it.id })
     }
@@ -501,7 +498,7 @@ object ManagedTasks {
 
     fun mapSlots(original: TaskRevision, replacement: TaskRevision): TaskRevision {
         val available =
-            original.times
+            original.slotTimes
                 .mapIndexed { i, time ->
                     time to
                         (original.slotOrigins.getOrNull(i)
@@ -509,7 +506,7 @@ object ManagedTasks {
                 }
                 .toMutableList()
         val assigned = mutableMapOf<LocalTime, String>()
-        replacement.times.forEach { time ->
+        replacement.slotTimes.forEach { time ->
             available
                 .firstOrNull { it.first == time }
                 ?.let {
@@ -517,14 +514,14 @@ object ManagedTasks {
                     available.remove(it)
                 }
         }
-        replacement.times
+        replacement.slotTimes
             .filter { it !in assigned }
             .forEach { time ->
                 assigned[time] =
                     available.minByOrNull { it.first }?.also { available.remove(it) }?.second
                         ?: "${replacement.id}|${time.toSecondOfDay()}"
             }
-        return replacement.copy(slotOrigins = replacement.times.map { assigned.getValue(it) })
+        return replacement.copy(slotOrigins = replacement.slotTimes.map { assigned.getValue(it) })
     }
 }
 

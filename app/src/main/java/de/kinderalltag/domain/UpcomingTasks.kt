@@ -38,7 +38,8 @@ fun upcomingTaskOccurrences(
                     boundary,
                 )
                 .firstOrNull {
-                    it.date <= through &&
+                    it.date > after &&
+                        it.date <= through &&
                         Schedule.activeCompletions(eventsByOccurrence[it.id].orEmpty(), it.id)
                             .isEmpty()
                 }

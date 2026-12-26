@@ -28,7 +28,7 @@ fun taskCompletionOverview(
                     when {
                         Schedule.activeCompletions(events, occurrence.id).isNotEmpty() ->
                             TaskCompletionStatus.COMPLETED
-                        occurrence.instant <= now -> TaskCompletionStatus.MISSING
+                        occurrence.dueAt <= now -> TaskCompletionStatus.MISSING
                         else -> TaskCompletionStatus.UPCOMING
                     },
                 )

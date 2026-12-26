@@ -48,7 +48,8 @@ object FamilyReminders {
             ManagedTasks.occurrences(revisions, events, operations, date).firstOrNull {
                 it.id == id
             } ?: return false
-        return children.none { it.id == occurrence.revision.childId && it.archived } &&
+        return !occurrence.allDay &&
+            children.none { it.id == occurrence.revision.childId && it.archived } &&
             isResponsible(occurrence.revision.responsibleParentId, uid) &&
             occurrence.instant == scheduledAt &&
             occurrence.instant <= now &&
@@ -107,7 +108,8 @@ object FamilyReminders {
                     ManagedTasks.occurrences(revisions, events, operations, today.plusDays(it))
                 }
                 .filter {
-                    (it.instant > now || it.id in pendingIds) &&
+                    !it.allDay &&
+                        (it.instant > now || it.id in pendingIds) &&
                         Schedule.activeCompletions(events, it.id).isEmpty()
                 }
                 .filter {

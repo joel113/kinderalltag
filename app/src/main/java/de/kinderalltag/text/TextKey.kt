@@ -1145,7 +1145,6 @@ enum class TextKey(val resourceName: String, val german: String) {
     DAILY("msg_daily", "Täglich"),
     TIME("msg_time", "Uhrzeit"),
     TIME_A3636D("msg_time_a3636d", "Uhrzeit %1\$s"),
-    ADD_TIME_8("msg_add_time_8", "Uhrzeit hinzufügen (%1\$s/8)"),
     INVALID_ORDER_PLEASE_REOPEN_THE_LIST(
         "msg_invalid_order_please_reopen_the_list",
         "Ungültige Reihenfolge. Bitte die Liste neu öffnen.",

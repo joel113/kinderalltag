@@ -28,6 +28,62 @@ class ScheduleTest {
         )
 
     @Test
+    fun allDayTasksHaveOneOccurrenceAndBecomeOverdueAtTheNextLocalMidnight() {
+        val date = LocalDate.of(2026, 3, 29)
+        val task = revision().copy(start = date, effective = date, times = emptyList())
+        task.validate()
+        val revisions = listOf(task)
+        val occurrence = Schedule.occurrences(revisions, date).single()
+        val due = date.plusDays(1).atStartOfDay(FAMILY_ZONE).toInstant()
+        assertTrue(occurrence.allDay)
+        assertEquals(due, occurrence.dueAt)
+        assertEquals(23 * 60 * 60L, Duration.between(occurrence.instant, due).seconds)
+        assertEquals(
+            occurrence,
+            ManagedTasks.futureOccurrences(
+                    revisions,
+                    emptyList(),
+                    emptyList(),
+                    task.taskId,
+                    due.minusSeconds(1),
+                )
+                .first(),
+        )
+        assertEquals(
+            date.plusDays(1),
+            upcomingTaskOccurrences(revisions, emptyList(), emptyList(), date, 1).single().date,
+        )
+
+        fun status(now: Instant) =
+            taskCompletionOverview(
+                    task.taskId,
+                    revisions,
+                    emptyList(),
+                    emptyList(),
+                    HistoryPeriod(date, date),
+                    now,
+                )
+                .single()
+                .status
+
+        assertEquals(TaskCompletionStatus.UPCOMING, status(due.minusSeconds(1)))
+        assertEquals(TaskCompletionStatus.MISSING, status(due))
+        assertEquals(
+            TaskCompletionStatus.COMPLETED,
+            taskCompletionOverview(
+                    task.taskId,
+                    revisions,
+                    listOf(completion("completed", occurrence)),
+                    emptyList(),
+                    HistoryPeriod(date, date),
+                    occurrence.instant.plusSeconds(60),
+                )
+                .single()
+                .status,
+        )
+    }
+
+    @Test
     fun upcomingTasksIncludeDistantTasksAndExcludeEndedOrPausedTasks() {
         val future =
             revision("future", "future")
@@ -251,7 +307,6 @@ class ScheduleTest {
     fun invalidSchedulesAreRejected() {
         val invalid =
             listOf(
-                revision().copy(times = emptyList()),
                 revision().copy(title = ""),
                 revision().copy(frequency = Frequency.WEEKDAYS),
                 revision().copy(end = monday.minusDays(1)),

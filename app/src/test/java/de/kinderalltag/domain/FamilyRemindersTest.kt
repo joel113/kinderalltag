@@ -49,6 +49,33 @@ class FamilyRemindersTest {
         )
 
     @Test
+    fun allDayTasksSuppressPendingAlarmsWhileTimedMidnightTasksStillNotify() {
+        val timed = task().copy(times = listOf(LocalTime.MIDNIGHT))
+        val allDay = timed.copy(times = emptyList())
+        val occurrence = Schedule.occurrences(listOf(timed), day).single()
+        val pending = setOf(occurrence.id)
+
+        assertTrue(plan(listOf(allDay), pending = pending).isEmpty())
+        assertTrue(Schedule.reminders(listOf(allDay), emptyList(), now, pending).isEmpty())
+        assertTrue(plan(listOf(timed), pending = pending).any { it.id == occurrence.id })
+
+        fun needsReminder(revision: TaskRevision) =
+            FamilyReminders.taskNeedsReminder(
+                occurrence.id,
+                day,
+                now,
+                "a",
+                listOf(revision),
+                emptyList(),
+                emptyList(),
+                now,
+            )
+
+        assertFalse(needsReminder(allDay))
+        assertTrue(needsReminder(timed))
+    }
+
+    @Test
     fun remindersRespectResponsibilityIncludingLegacySharedTasks() {
         assertFalse(plan(listOf(task(parent = "b"))).isNotEmpty())
         assertEquals(7, plan(listOf(task(parent = "a"))).size)
